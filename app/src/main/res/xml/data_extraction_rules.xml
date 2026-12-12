@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- Cloud backup stays off (allowBackup is false), and nothing is sent to the cloud either way.
+         Users keep their own copy with Settings, "Back up all data". -->
+    <cloud-backup>
+        <exclude domain="sharedpref" path="." />
+    </cloud-backup>
+    <!-- A direct phone-to-phone copy, started by the user when setting up a new phone, takes
+         everything together: habits, goals, coins, game scores and settings. Copying only some
+         of it left people with game scores and settings but no habits. -->
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>
