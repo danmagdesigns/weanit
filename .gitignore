@@ -14,3 +14,6 @@
 .cxx
 local.properties
 /_backup_before_*/
+# Build outputs and helper files: never commit these
+/app/release/
+/Claude outputs/
