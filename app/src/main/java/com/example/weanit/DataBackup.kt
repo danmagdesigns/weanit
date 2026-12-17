@@ -39,7 +39,7 @@ internal object DataBackup {
     private const val TRACKER_STORE = "wean_it"
 
     /** Every SharedPreferences file the app writes. A new file must be added here to be backed up. */
-    val STORES = listOf(TRACKER_STORE, "craving_games", "check_in_reminders", "habit_updates")
+    val STORES = listOf(TRACKER_STORE, "craving_games", ActivityStore.STORE_NAME, "check_in_reminders", "habit_updates")
 
     class Backup(val createdAt: Long, val appVersion: String, val stores: Map<String, Map<String, Any>>) {
         val createdLabel: String

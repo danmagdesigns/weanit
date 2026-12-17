@@ -104,7 +104,7 @@ internal fun SnowCourse(
                 val depth = (t / .24f).coerceAtMost(1f)
                 val centre = Offset(x, ground - 28f + depth * 29f)
                 clipRect(bottom = ground + 3f) {
-                    rotate(90f, pivot = centre) { donny(centre, 0f, flying = false) }
+                    rotate(90f, pivot = centre) { penny(centre, 0f, flying = false) }
                 }
                 drawOval(SnowWhite, Offset(x - 20f, ground + 1f), Size(40f, 9f))
                 if (splashing) repeat(13) { index ->
@@ -122,7 +122,7 @@ internal fun SnowCourse(
                 } else cup - Offset(0f, 6f)
                 rotate(pitch, pivot = centre) {
                     if (boostWind) drawBoostSmoke(centre, animation)
-                    donny(centre, animation, flying = inFlight)
+                    penny(centre, animation, flying = inFlight)
                 }
                 if (aiming) {
                     val aimVector = cup - view.aimPivot
@@ -235,7 +235,7 @@ private fun DrawScope.drawBoostSmoke(centre: Offset, animation: Float) {
     }
 }
 
-private fun DrawScope.donny(centre: Offset, t: Float, flying: Boolean) {
+private fun DrawScope.penny(centre: Offset, t: Float, flying: Boolean) {
     translate(centre.x, centre.y) {
         val wind = if (flying) sin(t * 36f) * 4f else 0f
         val kick = if (flying) sin(t * 28f) * 3f else 0f

@@ -25,7 +25,7 @@ class PenguinFlingTest {
         assertEquals("99.56m", penguinDistance(9956))
     }
 
-    @Test fun donnyKeepsMovingWhileTurningAtTheApex() {
+    @Test fun pennyKeepsMovingWhileTurningAtTheApex() {
         val shot = PenguinTrajectory(45.0, 1f)
         val apex = shot.apexSeconds
         val before = shot.flightTimeAt(apex - .2)

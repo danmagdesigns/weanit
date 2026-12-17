@@ -31,9 +31,9 @@ import kotlin.math.roundToInt
 
 /** How long a goal notice stays before it slides away by itself. */
 private const val NOTICE_MILLIS = 3_000L
-private const val NOTICE_EXIT_MILLIS = 350L
+internal const val NOTICE_EXIT_MILLIS = 350L
 /** How far up a notice has to be swiped to dismiss it. */
-private const val NOTICE_SWIPE_DISMISS = -40f
+internal const val NOTICE_SWIPE_DISMISS = -40f
 
 /** One goal with a tick, an empty circle or a grey mark. Shapes and words, not colour alone, show the state. */
 @Composable
@@ -166,7 +166,7 @@ internal fun AlcoholGoalsDialog(profile: Profile, dismiss: () -> Unit, save: (Al
     DialogContent("Drinking goals", dismiss) {
         AlcoholGoalFields(profile.goal, limit, gap, first, { limit = it; error = "" }, { gap = it; error = "" }, { first = it; error = "" })
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        Primary("Save goals") {
+        DialogSave("Save goals") {
             val goals = alcoholGoalsFrom(profile.goal, limit, gap, first)
             if (goals == null) error = ALCOHOL_GOALS_ERROR else save(goals)
         }

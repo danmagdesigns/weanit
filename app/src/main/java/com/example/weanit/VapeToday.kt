@@ -227,7 +227,7 @@ private fun VapeLogDialog(
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        Primary(if (mode == VapeLogMode.CHECK_IN) "Finish check-in" else "Save") {
+        DialogSave(if (mode == VapeLogMode.CHECK_IN) "Finish check-in" else "Save") {
             error = "Check the amounts or times before saving."
             when (mode) {
                 VapeLogMode.SESSION, VapeLogMode.WINDOW -> {

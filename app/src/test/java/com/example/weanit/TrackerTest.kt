@@ -250,4 +250,57 @@ class TrackerTest {
         val empty = base.copy(pouches = PouchCheckIn(emptyList(), emptyList())).withRepairedPouches()
         assertNull(empty.pouches)
     }
+
+    @Test fun replacingAPouchProductRemovesTheOldOneAndMovesTodaysLog() {
+        val lime = PouchProduct("Tangy Lime", 6.0, 20)
+        val mango = PouchProduct("Tropical Mango", 6.0, 10)
+        val data = PouchCheckIn(listOf(lime, mango), listOf(lime, lime, mango))
+
+        val fixed = data.replaceProduct(0, "Tropical Mango", 6.0, 15)
+
+        assertEquals(listOf("Tropical Mango"), fixed.products.map { it.name })
+        assertTrue(fixed.used.all { it.name == "Tropical Mango" })
+        assertEquals(15, fixed.remaining(fixed.products.single()))
+        assertEquals(listOf("Tropical Mango"), fixed.carryForward().products.map { it.name })
+    }
+
+    @Test fun renamingKeepsOtherProductsAndPosition() {
+        val a = PouchProduct("A", 4.0, 5)
+        val b = PouchProduct("B", 8.0, 5)
+        val renamed = PouchCheckIn(listOf(a, b), listOf(b)).replaceProduct(1, "C", 8.0, null)
+        assertEquals(listOf("A", "C"), renamed.products.map { it.name })
+        assertEquals("C", renamed.used.single().name)
+        assertNull(renamed.remaining(renamed.products[1]))
+    }
+
+    @Test fun addingAProductKeepsTheExistingOne() {
+        val a = PouchProduct("A", 4.0, 5)
+        val added = PouchCheckIn(listOf(a), emptyList()).addProduct("B", 6.0, 3)
+        assertEquals(listOf("A", "B"), added.products.map { it.name })
+    }
+
+    @Test fun deletingAPouchMovesTodaysLogAndKeepsStockLeft() {
+        val lime = PouchProduct("Tangy Lime", 6.0, 20)
+        val mango = PouchProduct("Tropical Mango", 6.0, 12)
+        val data = PouchCheckIn(listOf(lime, mango), listOf(lime, lime, mango))
+        val before = data.remaining(mango)
+
+        val fixed = data.removeProduct(0)
+
+        assertEquals(listOf("Tropical Mango"), fixed.products.map { it.name })
+        assertTrue(fixed.used.all { it.name == "Tropical Mango" })
+        assertEquals(before, fixed.remaining(fixed.products.single()))
+        assertEquals(listOf("Tropical Mango"), fixed.carryForward().products.map { it.name })
+    }
+
+    @Test fun theLastPouchCantBeDeleted() {
+        val only = PouchCheckIn(listOf(PouchProduct("A", 4.0)), emptyList())
+        assertEquals(only, only.removeProduct(0))
+    }
+
+    @Test fun pouchHabitShowsTheHabitTypeNotTheProduct() {
+        val profile = Profile("Dan", "Velo Tangy Lime", 6.0, 10, 480, 1380, Goal.CUT_DOWN, "", 0.5)
+        assertEquals("Nicotine Pouches / Snus", profile.habitLabel)
+        assertEquals("Velo Tangy Lime", profile.habitName)
+    }
 }

@@ -237,7 +237,14 @@ internal fun playTimeLabel(millis: Long): String {
 
 @Composable
 internal fun CravingHistory(store: CravingGameStore, clock: ClockFormat, back: () -> Unit) {
-    val entries = remember(store) { store.history() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activities = remember(context) { ActivityStore(context) }
+    val unit = remember(activities) { activities.distanceUnit ?: DistanceUnit.KILOMETRES }
+    // Games and breathing ratings, plus walks, stretches and drawing, newest first.
+    val entries: List<Any> = remember(store, activities) {
+        (store.history().map { it.timestamp to it } + activities.logs().map { it.timestamp to it })
+            .sortedByDescending { it.first }.map { it.second }
+    }
     BackHandler(onBack = back)
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 22.dp),
@@ -247,7 +254,12 @@ internal fun CravingHistory(store: CravingGameStore, clock: ClockFormat, back: (
         item { Header("Craving history") }
         item { Secondary("Back to Craving", back) }
         if (entries.isEmpty()) item { Body("Your saved urge ratings will appear here.") }
-        items(entries) { entry ->
+        items(entries) { item ->
+            if (item is ActivityLog) {
+                ActivityHistoryRow(item, clock, unit)
+                return@items
+            }
+            val entry = item as GameCheckIn
             val date = Calendar.getInstance().apply { timeInMillis = entry.timestamp }
             val day = "%04d-%02d-%02d".format(
                 java.util.Locale.ROOT,
@@ -263,6 +275,33 @@ internal fun CravingHistory(store: CravingGameStore, clock: ClockFormat, back: (
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ActivityHistoryRow(entry: ActivityLog, clock: ClockFormat, unit: DistanceUnit) {
+    val date = Calendar.getInstance().apply { timeInMillis = entry.timestamp }
+    val day = "%04d-%02d-%02d".format(
+        java.util.Locale.ROOT, date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH)
+    )
+    val minute = date.get(Calendar.HOUR_OF_DAY) * 60 + date.get(Calendar.MINUTE)
+    val details = when (entry.kind) {
+        ActivityKind.WALK -> buildList {
+            add(distanceLabel(entry.distanceMetres, unit))
+            if (entry.steps > 0) add("${entry.steps} steps")
+            add(playTimeLabel(entry.millis))
+            if (entry.treadmill) add("Treadmill")
+        }
+        ActivityKind.STRETCH -> listOf(
+            "${entry.stretches} ${if (entry.stretches == 1) "stretch" else "stretches"}", playTimeLabel(entry.millis)
+        )
+        ActivityKind.DRAW -> listOf("${playTimeLabel(entry.millis)} drawing")
+    }
+    Panel {
+        Text("${dateLabel(day)} · ${timeLabel(minute, clock)}")
+        Body("${entry.habit} · ${entry.kind.title}")
+        entry.rating?.let { Text("Urge relief $it/5", style = MaterialTheme.typography.titleMedium) }
+        Body(details.joinToString(" · "))
     }
 }
 

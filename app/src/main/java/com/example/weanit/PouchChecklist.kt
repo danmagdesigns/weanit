@@ -87,39 +87,51 @@ internal fun DailyTargetChips(day: Day, setTarget: (Int) -> Unit) {
 
 @Composable
 internal fun PouchStockDialog(data: PouchCheckIn, dismiss: () -> Unit, save: (PouchCheckIn) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(data.products.first().name) }
-    var strength by rememberSaveable { mutableStateOf(data.products.first().mg.toString()) }
-    var stock by rememberSaveable { mutableStateOf(data.remaining(data.products.first())?.coerceAtLeast(0)?.toString().orEmpty()) }
+    // The pouch being edited. Save changes it in place, so an old name never stays behind.
+    var editing by rememberSaveable { mutableStateOf(0) }
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
+    val current = data.products.getOrElse(editing) { data.products.first() }
+    var name by rememberSaveable { mutableStateOf(current.name) }
+    var strength by rememberSaveable { mutableStateOf(current.mg.toString()) }
+    var stock by rememberSaveable { mutableStateOf(data.remaining(current)?.coerceAtLeast(0)?.toString().orEmpty()) }
     var error by rememberSaveable { mutableStateOf(false) }
+    /** Checks the fields and passes the cleaned values on, or shows the error. */
+    fun submit(apply: (String, Double, Int?) -> PouchCheckIn) {
+        val mg = strength.trim().replace(',', '.').toDoubleOrNull()
+        val remaining = stock.trim().toIntOrNull()
+        error = name.isBlank() || mg == null || mg !in 0.0..1000.0 ||
+            (stock.isNotBlank() && (remaining == null || remaining !in 0..99999))
+        if (!error && mg != null) save(apply(name.trim(), mg, remaining))
+    }
+    if (confirmingDelete) {
+        val moveTo = data.products.filterIndexed { i, _ -> i != editing }.first()
+        val logged = data.usedCount(current)
+        DialogContent("Delete ${current.name}?", { confirmingDelete = false }) {
+            if (logged > 0) Body("Today's $logged logged ${if (logged == 1) "pouch" else "pouches"} will change to ${moveTo.name}.")
+            Primary("Delete") { save(data.removeProduct(editing)) }
+            Secondary("Cancel") { confirmingDelete = false }
+        }
+        return
+    }
     DialogContent("Pouch and stock settings", dismiss) {
-        data.products.forEach { product ->
-            PlainAction("${product.name} · ${pouchMg(product.mg)}") {
-                name = product.name
-                strength = product.mg.toString()
-                stock = data.remaining(product)?.coerceAtLeast(0)?.toString().orEmpty()
-                error = false
+        if (data.products.size > 1) {
+            Body("Tap a pouch to edit it.")
+            data.products.forEachIndexed { index, product ->
+                Choice("${product.name} · ${pouchMg(product.mg)}", index == editing) {
+                    editing = index
+                    name = product.name
+                    strength = product.mg.toString()
+                    stock = data.remaining(product)?.coerceAtLeast(0)?.toString().orEmpty()
+                    error = false
+                }
             }
         }
-        Field("Product name", name) { name = it }
+        Field("Pouch name", name) { name = it }
         Field("Strength per pouch (mg)", strength) { strength = it }
-        Field("Pouches remaining now", stock) { stock = it }
-        if (error) Body("Enter a product name, a valid strength and a whole stock count, or leave stock blank.")
-        Primary("Save product and stock") {
-            val mg = strength.trim().replace(',', '.').toDoubleOrNull()
-            val remaining = stock.trim().toIntOrNull()
-            error = name.isBlank() || mg == null || mg !in 0.0..1000.0 ||
-                (stock.isNotBlank() && (remaining == null || remaining !in 0..99999))
-            if (!error && mg != null) {
-                val productName = name.trim()
-                val used = data.used.count { it.name == productName && it.mg == mg }
-                val product = PouchProduct(productName, mg, remaining?.plus(used))
-                val index = data.products.indexOfFirst { it.name == productName && it.mg == mg }
-                val products = data.products.toMutableList()
-                if (index < 0) products.add(product) else products[index] = product
-                save(data.copy(products = products))
-            }
-        }
+        Field("Pouches left", stock) { stock = it }
+        if (error) Body("Enter a name, a strength in mg, and a whole number of pouches (or leave it blank).")
+        Primary("Save changes") { submit { n, mg, left -> data.replaceProduct(editing, n, mg, left) } }
+        Secondary("Add as a new pouch") { submit { n, mg, left -> data.addProduct(n, mg, left) } }
+        if (data.products.size > 1) Secondary("Delete this pouch") { confirmingDelete = true }
     }
 }
-
-

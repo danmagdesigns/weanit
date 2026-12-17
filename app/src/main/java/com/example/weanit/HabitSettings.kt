@@ -56,7 +56,7 @@ internal fun HabitSettings(tracker: Tracker, save: (Tracker) -> Unit, add: () ->
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(profile.habitName, style = MaterialTheme.typography.titleMedium)
+                    Text(profile.habitLabel, style = MaterialTheme.typography.titleMedium)
                     Body(if (index == 0) "Active habit" else "Started ${dateLabel(profile.trackingSince)}")
                 }
                 if (index != 0) Button(onClick = { save(tracker.switchHabit(index - 1)) }, contentPadding = PaddingValues(horizontal = 12.dp)) {
@@ -80,7 +80,7 @@ internal fun HabitSettings(tracker: Tracker, save: (Tracker) -> Unit, add: () ->
         val profile = profiles[index]
         AlertDialog(
             onDismissRequest = { pendingDeletion = null },
-            title = { CenteredHeading("Delete ${profile.habitName}?") },
+            title = { CenteredHeading("Delete ${profile.habitLabel}?") },
             text = { Body("This permanently deletes this habit’s check-ins, plans and achievements.") },
             dismissButton = { Button(onClick = { pendingDeletion = null }) { Text("Cancel") } },
             confirmButton = {

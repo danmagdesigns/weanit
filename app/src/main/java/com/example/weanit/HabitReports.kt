@@ -241,7 +241,7 @@ private fun AddToFinishedDay(
             Choice("${product.name} · ${pouchMg(product.mg)}", productIndex == index) { productIndex = index }
         }
         if (error) Text("Enter a valid time.", color = MaterialTheme.colorScheme.error)
-        Primary("Add $unit") {
+        DialogSave("Add $unit") {
             val minute = parseTimeField(time)?.takeIf { it in 0..1439 }
             if (minute == null) {
                 error = true
@@ -315,7 +315,8 @@ internal fun WeeklyReports(tracker: Tracker, today: String) {
                     add(Stat("Weekly goals met", "${weekly.count { it.state == GoalState.DONE }}/${weekly.size}"))
                 }
             })
-            if (tracker.goalsApply(target)) WeeklyGoalsPanel(tracker, first, today)
+            // This week's goals are already at the top of Progress, so only past weeks show them here.
+            if (tracker.goalsApply(target) && today !in first..target) WeeklyGoalsPanel(tracker, first, today)
         }
     }
 }

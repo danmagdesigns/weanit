@@ -208,7 +208,7 @@ internal fun VapeGoalsPanel(setup: VapeSetup, save: (VapeSetup) -> Unit) {
                 TimeFields("Window end", to) { to = it }
             }
             if (error) Text("Enter a valid gap and two different times.", color = MaterialTheme.colorScheme.error)
-            Primary("Save goals") {
+            DialogSave("Save goals") {
                 val minutes = gap.toIntOrNull()?.takeIf { it in 1..1440 }
                 val start = if (enabled) parseTimeField(from) else null
                 val end = if (enabled) parseTimeField(to) else null

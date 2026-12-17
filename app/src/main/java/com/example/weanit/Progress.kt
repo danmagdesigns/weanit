@@ -4,7 +4,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -46,13 +51,13 @@ internal fun Progress(tracker: Tracker, today: String, save: (Tracker) -> Unit, 
         }
     }
     Screen {
-        Header("Progress", profile.habitName)
+        Header("Progress", profile.habitLabel)
+        if (today >= profile.trackingSince) {
+            WeeklyGoalsPanel(tracker, profile.weekStart(today), today, "This week's goals")
+        }
         Panel {
-            CenteredHeading("Logging streak", MaterialTheme.typography.titleMedium)
-            val checkIns = checkInStreak(tracker.days, today)
-            Text(if (checkIns == 1) "1 day" else "$checkIns days", style = MaterialTheme.typography.headlineSmall)
-            // The streak counts any day with something logged. Coins count finished check-ins, so the words differ.
-            Body(if (tracker.days[today]?.isCheckedIn() == true) "Logged today" else "Log something before midnight to keep your streak.")
+            CenteredHeading("Wean It Streak", MaterialTheme.typography.titleMedium)
+            StreakBadge(checkInStreak(tracker.days, today))
         }
         CheckInCalendar(tracker.days, today, minOf(today, profile.trackingSince, tracker.days.keys.minOrNull() ?: today), today)
         if (profile.habit != Habit.ALCOHOL) Panel {
@@ -89,9 +94,6 @@ internal fun Progress(tracker: Tracker, today: String, save: (Tracker) -> Unit, 
                 Body("Spent on recorded purchases · ${profile.moneyLabel(it.spent)}")
             }
         }
-        if (today >= profile.trackingSince) {
-            WeeklyGoalsPanel(tracker, profile.weekStart(today), today, "This week's goals")
-        }
         WeeklyReports(tracker, today)
         CenteredHeading("Usage history", MaterialTheme.typography.titleLarge)
         if (finished.isEmpty()) Body("Finished days will appear here.")
@@ -122,16 +124,18 @@ internal fun Progress(tracker: Tracker, today: String, save: (Tracker) -> Unit, 
 }
 
 // Games are drawn with GameTextSize: their play areas keep the normal text size whatever the Text size setting.
-private enum class CravingPage { TOOLS, GAMES, RUN, FOUNDRY, PENGUIN, NIGHT, WORM, SOLITAIRE, HISTORY }
+private enum class CravingPage { TOOLS, GAMES, RUN, FOUNDRY, PENGUIN, NIGHT, WORM, SOLITAIRE, HISTORY, WALK, STRETCH, DRAW, GALLERY }
 
 private enum class CravingTool(val label: String, val prompt: String, val seconds: Int = 0) {
+    GAMES("Play a Game", "Pick one of the craving games."),
+    DRAW("Drawing", "Sketch, doodle or paint whatever comes to mind."),
+    WALK("Walking", "Take a short walk. Notice what you can see and hear as you go."),
     BREATHING("Breathing", "Take easy, slow breaths. Let each breath out gently.", 60),
     MEDITATION("Meditation", "Sit somewhere comfortable. Notice your breath and gently return to it when your attention wanders.", 60),
-    WALK("Walking", "Take a short walk. Notice what you can see and hear as you go."),
     STRETCH("Stretching", "Relax your shoulders and try a gentle stretch that feels comfortable."),
     WATER("Water", "Get a glass of water and take a few slow sips."),
     GUM("Gum", "Try a piece of regular sugar-free gum if you have some."),
-    DISTRACTION("Quick distraction", "Name five things you can see, four you can feel and three you can hear.")
+    DISTRACTION("Quick Distraction", "Name five things you can see, four you can feel and three you can hear.")
 }
 
 @Composable
@@ -139,6 +143,8 @@ internal fun Craving(
     profile: Profile, clock: ClockFormat, onGameStopped: () -> Unit,
     /** Called each time a game or tool is started, for the weekly "use a craving tool" goal. */
     usedTool: () -> Unit = {},
+    /** Goes up each time the walk notification is tapped, to open straight onto the walk. */
+    openWalkRequest: Int = 0,
     back: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -150,6 +156,9 @@ internal fun Craving(
     val worm = remember(context) { CravingGameStore(context, CravingGame.WORM) { notifyGameStopped() } }
     val solitaire = remember(context) { CravingGameStore(context, CravingGame.SOLITAIRE) { notifyGameStopped() } }
     var page by rememberSaveable { mutableStateOf(CravingPage.TOOLS) }
+    LaunchedEffect(openWalkRequest) { if (openWalkRequest > 0) page = CravingPage.WALK }
+    // The saved drawing open in the paint tool, or null for a new one.
+    var drawingPath by rememberSaveable { mutableStateOf<String?>(null) }
     val leaveGame = { page = CravingPage.TOOLS; onGameStopped() }
     when (page) {
         CravingPage.RUN -> {
@@ -174,6 +183,27 @@ internal fun Craving(
         }
         CravingPage.SOLITAIRE -> {
             GameTextSize { WeanItSolitaire(solitaire, profile, leaveGame) }
+            return
+        }
+        CravingPage.WALK -> {
+            WalkTool(profile) { page = CravingPage.TOOLS }
+            return
+        }
+        CravingPage.STRETCH -> {
+            StretchTool(profile) { page = CravingPage.TOOLS }
+            return
+        }
+        CravingPage.DRAW -> {
+            key(drawingPath) {
+                PaintTool(profile, drawingPath?.let { java.io.File(it) }, showGallery = { page = CravingPage.GALLERY }) { page = CravingPage.TOOLS }
+            }
+            return
+        }
+        CravingPage.GALLERY -> {
+            DrawingGalleryScreen(
+                open = { drawingPath = it.path; page = CravingPage.DRAW },
+                newDrawing = { drawingPath = null; page = CravingPage.DRAW }
+            ) { page = CravingPage.TOOLS }
             return
         }
         CravingPage.HISTORY -> {
@@ -203,7 +233,7 @@ internal fun Craving(
             Panel {
                 PenguinFlingPreview(Modifier.fillMaxWidth().height(150.dp))
                 CenteredHeading(CravingGame.PENGUIN.title, MaterialTheme.typography.titleLarge)
-                Body("Fling Donny as far as you can. Pick an angle, time your tap, and see where he splats.")
+                Body("Fling Penny as far as you can. Pick an angle, time your tap, and see where she splats.")
                 Body("Best ${penguinDistance(penguin.highScore)} · Total played ${playTimeLabel(penguin.playedMillis)}")
                 Primary("Play ${CravingGame.PENGUIN.title}") { usedTool(); page = CravingPage.PENGUIN }
             }
@@ -246,13 +276,22 @@ internal fun Craving(
         Header("I’ve got a craving", "Pick something to do for the next few minutes.")
         val current = tool
         if (current == null) {
-            Primary("Play a quick game") { page = CravingPage.GAMES }
             Secondary("Craving history") { page = CravingPage.HISTORY }
             Panel { CravingTool.entries.forEach { item -> Choice(item.label, false) {
-                usedTool()
-                tool = item
-                remaining = item.seconds
+                // Games count towards the craving tool goal when one is played, not when the list opens.
+                if (item != CravingTool.GAMES) usedTool()
+                when (item) {
+                    CravingTool.GAMES -> page = CravingPage.GAMES
+                    CravingTool.WALK -> page = CravingPage.WALK
+                    CravingTool.STRETCH -> page = CravingPage.STRETCH
+                    CravingTool.DRAW -> { drawingPath = null; page = CravingPage.DRAW }
+                    else -> {
+                        tool = item
+                        remaining = item.seconds
+                    }
+                }
             } } }
+            if (WalkSession.state.collectAsState().value.active) Primary("Walk in progress · open") { page = CravingPage.WALK }
             Secondary("Back to Today", back)
         } else {
             Panel {
@@ -273,6 +312,32 @@ internal fun Craving(
             }
             Secondary("Choose another tool") { running = false; tool = null }
             Secondary("Back to Today", back)
+        }
+    }
+}
+
+/**
+ * The logging streak as a big centred badge: the number with "days" underneath.
+ * It sizes to its text rather than a fixed circle, so large text settings never clip it.
+ */
+@Composable
+private fun StreakBadge(days: Int) {
+    val label = if (days == 1) "day" else "days"
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Surface(
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = MaterialTheme.shapes.extraLarge,
+            // TalkBack reads "16 days" once instead of the flame and number separately.
+            modifier = Modifier.clearAndSetSemantics { contentDescription = "$days $label" }
+        ) {
+            Column(
+                Modifier.padding(horizontal = 36.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("🔥 $days", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            }
         }
     }
 }

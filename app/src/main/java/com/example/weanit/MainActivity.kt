@@ -31,8 +31,17 @@ import com.example.weanit.ui.theme.WeanItTheme
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    /** Goes up each time the walk notification opens the app, so the walk screen is shown. */
+    private var openWalkRequest by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(WalkService.OPEN_WALK, false)) openWalkRequest++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && intent.getBooleanExtra(WalkService.OPEN_WALK, false)) openWalkRequest++
         val store = TrackerStore(this)
         // A phone-to-phone copy can bring the reminder switch across without notification permission.
         CheckInReminders.turnOffIfNotAllowed(this)
@@ -53,7 +62,7 @@ class MainActivity : ComponentActivity() {
             }
             WeanItTheme(dark, tracker.theme, tracker.reading) {
                 CompositionLocalProvider(LocalClockFormat provides tracker.clockFormat) {
-                    WeanIt(tracker, dark) {
+                    WeanIt(tracker, dark, openWalkRequest) {
                         store.write(it)
                         CheckInReminders.clearIfCheckedIn(this, it)
                         tracker = it
@@ -82,7 +91,7 @@ private enum class Tab(val label: String, val icon: Int) {
 }
 
 @Composable
-private fun WeanIt(tracker: Tracker, dark: Boolean, save: (Tracker) -> Unit) {
+private fun WeanIt(tracker: Tracker, dark: Boolean, openWalkRequest: Int, save: (Tracker) -> Unit) {
     var showingAbout by rememberSaveable { mutableStateOf(false) }
     var choosingTheme by rememberSaveable { mutableStateOf(false) }
     var choosingReading by rememberSaveable { mutableStateOf(false) }
@@ -108,6 +117,14 @@ private fun WeanIt(tracker: Tracker, dark: Boolean, save: (Tracker) -> Unit) {
     }
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var craving by rememberSaveable { mutableStateOf(false) }
+    // A walk notification tap opens Craving on the walk. Cleared on leaving, so Craving opens normally next time.
+    var walkRequest by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(openWalkRequest) {
+        if (openWalkRequest > 0 && tracker.profile != null) {
+            craving = true
+            walkRequest = openWalkRequest
+        }
+    }
     // Coins earned while a craving tool is open wait until it closes, so they never interrupt it.
     // Game Hour is the exception: it has its own pop-up over the craving screen.
     val newAchievement = queuedAchievement?.takeIf { !craving || it == CoinMilestone.GAME_HOUR }
@@ -131,6 +148,8 @@ private fun WeanIt(tracker: Tracker, dark: Boolean, save: (Tracker) -> Unit) {
     }
     val gameHourOverCraving = craving && newAchievement == CoinMilestone.GAME_HOUR
     var today by remember { mutableStateOf(todayDate()) }
+    // While the streak pop-up is showing, goal notices wait so the two never overlap.
+    var streakShowing by remember { mutableStateOf(false) }
     var minute by remember { mutableIntStateOf(minuteNow()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -218,7 +237,7 @@ private fun WeanIt(tracker: Tracker, dark: Boolean, save: (Tracker) -> Unit) {
                 )
                 craving -> Craving(profile, tracker.clockFormat, ::checkGameHour, usedTool = {
                     saveWithCoins(tracker.copy(profile = profile.withCravingToolUse(todayDate())))
-                }) { craving = false }
+                }, openWalkRequest = walkRequest) { craving = false; walkRequest = 0 }
                 tab == Tab.TODAY -> Column(Modifier.fillMaxSize()) {
                     HabitSwitcher(tracker) { save(tracker.switchHabit(it)) }
                     Box(Modifier.weight(1f)) {
@@ -288,7 +307,12 @@ private fun WeanIt(tracker: Tracker, dark: Boolean, save: (Tracker) -> Unit) {
                 }
             }
             if (tracker.profile != null) GoalNoticeHost(
-                tracker, today, minute, paused = craving || newAchievement != null || addingHabit,
+                tracker, today, minute, paused = craving || newAchievement != null || addingHabit || streakShowing,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+            if (tracker.profile != null) StreakPopup(
+                tracker, today, paused = craving || newAchievement != null || addingHabit,
+                onShowingChange = { streakShowing = it },
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }

@@ -51,6 +51,11 @@ internal data class Profile(
     val unit: String get() = tobacco?.kind?.unit ?: habit.unit
     val units: String get() = tobacco?.kind?.units ?: habit.units
     val habitName: String get() = if (habit == Habit.POUCHES) product else tobacco?.kind?.label ?: habit.label
+    /**
+     * The habit's type as shown on screen, e.g. "Nicotine Pouches / Snus", never a product name.
+     * [habitName] is kept as is because saved craving game records are labelled with it.
+     */
+    val habitLabel: String get() = tobacco?.kind?.label ?: habit.label
     val dailyBaseline: Double get() = weeklyUnits?.div(7.0) ?: baseline.toDouble()
     val baselineLabel: String get() = weeklyUnits?.let { "$it $units per week" }
         ?: "$baseline $units per day"
@@ -74,6 +79,51 @@ internal data class PouchCheckIn(
     fun carryForward() = PouchCheckIn(
         products.map { it.copy(openingStock = remaining(it)?.coerceAtLeast(0)) }, emptyList()
     )
+
+    /**
+     * Replaces the product at [index], for a rename or a switch to different stock. The old product is
+     * removed so it stops being offered (and stops carrying into new days). Today's uses logged against it
+     * move to the new product so the log and stock agree, and an existing entry with the same name and
+     * strength is merged in rather than shown twice. [remainingNow] is the stock left now, or null if unknown.
+     */
+    fun replaceProduct(index: Int, name: String, mg: Double, remainingNow: Int?): PouchCheckIn {
+        val old = products.getOrNull(index) ?: return addProduct(name, mg, remainingNow)
+        val renamedUsed = used.map { if (it.matches(old.name, old.mg)) it.copy(name = name, mg = mg) else it }
+        val replacement = PouchProduct(name, mg, remainingNow?.plus(renamedUsed.count { it.matches(name, mg) }))
+        val isDuplicate = { i: Int, p: PouchProduct -> i != index && p.matches(name, mg) }
+        // Keep the replacement where the old product was, allowing for any duplicate removed before it.
+        val position = products.take(index).filterIndexed { i, p -> !isDuplicate(i, p) }.size
+        val kept = products.filterIndexed { i, p -> i != index && !isDuplicate(i, p) }
+        return copy(products = kept.toMutableList().apply { add(position, replacement) }, used = renamedUsed)
+    }
+
+    /** Adds a second product alongside the others, or updates the stock of a matching one. */
+    fun addProduct(name: String, mg: Double, remainingNow: Int?): PouchCheckIn {
+        val product = PouchProduct(name, mg, remainingNow?.plus(used.count { it.matches(name, mg) }))
+        val index = products.indexOfFirst { it.matches(name, mg) }
+        return copy(products = if (index < 0) products + product else products.toMutableList().apply { set(index, product) })
+    }
+
+    /** How many of today's logged pouches were this product. */
+    fun usedCount(product: PouchProduct): Int = used.count { it.matches(product.name, product.mg) }
+
+    /**
+     * Deletes the product at [index]. The last product can't be deleted, as pouch logging needs one.
+     * Today's pouches logged as the deleted product move to the first product left, and that product's
+     * stock left is kept the same, so the number the user entered doesn't suddenly drop.
+     */
+    fun removeProduct(index: Int): PouchCheckIn {
+        val removed = products.getOrNull(index) ?: return this
+        if (products.size < 2) return this
+        val kept = products.filterIndexed { i, _ -> i != index }.toMutableList()
+        val target = kept.first()
+        val moved = usedCount(removed)
+        kept[0] = target.copy(openingStock = target.openingStock?.plus(moved))
+        val movedUsed = used.map { if (it.matches(removed.name, removed.mg)) kept[0] else it }
+        return copy(products = kept, used = movedUsed)
+    }
+
+    private fun PouchProduct.matches(otherName: String, otherMg: Double) = name == otherName && mg == otherMg
 }
 
 internal data class DrinkLog(

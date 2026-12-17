@@ -434,7 +434,7 @@ private fun PlanDialog(day: Day, usualFirst: Int, profile: Profile, dismiss: () 
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-        Primary("Save plan") {
+        DialogSave("Save plan") {
             val maximum = cap.trim().toIntOrNull()
             val interval = spacing.trim().toIntOrNull()
             val bedtime = parseTimeField(end)?.let { bedtimeMinute(it, usualFirst) }
@@ -482,7 +482,7 @@ private fun TimeDialog(
     DialogContent(title, dismiss) {
         TimeFields("Time", time) { time = it; error = null }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Primary(label) {
+        DialogSave(label) {
             val minute = parseTimeField(time)?.takeIf { it < 1440 }
             error = if (minute == null) "Enter minutes from 00 to 59." else validate(minute)
             if (error == null && minute != null) accept(minute)
@@ -490,19 +490,55 @@ private fun TimeDialog(
     }
 }
 
+/**
+ * Holds a dialog's save button. A save placed in the scrolling content could end up below the
+ * fold (several time pickers, large text, or the keyboard open), so it was easy to miss.
+ * [DialogSave] puts it here instead, pinned at the bottom of the dialog next to Cancel.
+ */
+private class DialogSaveSlot {
+    var label by mutableStateOf<String?>(null)
+    // A plain field, not state: it is refreshed every recomposition and must not trigger one.
+    var action: () -> Unit = {}
+}
+
+private val LocalDialogSave = compositionLocalOf<DialogSaveSlot?> { null }
+
+/** A save button that always stays visible at the bottom of a [DialogContent]. Elsewhere it is a normal button. */
+@Composable
+internal fun DialogSave(label: String, action: () -> Unit) {
+    val slot = LocalDialogSave.current
+    if (slot == null) {
+        Primary(label, action)
+        return
+    }
+    SideEffect {
+        slot.label = label
+        slot.action = action
+    }
+    DisposableEffect(slot) { onDispose { slot.label = null } }
+}
+
 @Composable
 internal fun DialogContent(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val save = remember { DialogSaveSlot() }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { CenteredHeading(title) },
         text = {
-            Column(
-                Modifier.verticalDialogScroll(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                content = content
-            )
+            CompositionLocalProvider(LocalDialogSave provides save) {
+                Column(
+                    Modifier.verticalDialogScroll(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = content
+                )
+            }
         },
-        confirmButton = { PlainAction("Cancel", dismiss) },
+        confirmButton = {
+            val label = save.label
+            if (label != null) Button({ save.action() }) { Text(label, Modifier.spoken(label)) }
+            else PlainAction("Cancel", dismiss)
+        },
+        dismissButton = { if (save.label != null) PlainAction("Cancel", dismiss) },
         containerColor = MaterialTheme.colorScheme.surface
     )
 }

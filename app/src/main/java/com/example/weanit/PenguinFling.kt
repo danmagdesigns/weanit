@@ -255,7 +255,7 @@ internal fun PenguinFling(store: CravingGameStore, profile: Profile, back: () ->
         }
         val launchOnTap = when (stage) {
             FlingStage.POWER -> Modifier.clickable(
-                interactionSource = null, indication = null, onClickLabel = "Fling Donny", onClick = ::acceptPower
+                interactionSource = null, indication = null, onClickLabel = "Fling Penny", onClick = ::acceptPower
             )
             FlingStage.BOOST -> Modifier.clickable(
                 interactionSource = null, indication = null, onClickLabel = "Add boost", onClick = ::boost
@@ -318,7 +318,7 @@ internal fun PenguinFling(store: CravingGameStore, profile: Profile, back: () ->
             }
             FlingStage.POWER -> {
                 CenteredHeading("Tap at full power", MaterialTheme.typography.titleMedium)
-                Primary("Fling Donny", ::acceptPower)
+                Primary("Fling Penny", ::acceptPower)
             }
             FlingStage.BOOST -> {
                 val remaining = (BOOST_SECONDS - elapsed).coerceAtLeast(0f)
@@ -328,9 +328,9 @@ internal fun PenguinFling(store: CravingGameStore, profile: Profile, back: () ->
                     MaterialTheme.typography.titleMedium
                 )
                 LinearProgressIndicator(progress = { remaining / BOOST_SECONDS }, modifier = Modifier.fillMaxWidth())
-                Primary("Fling Donny", ::boost)
+                Primary("Fling Penny", ::boost)
             }
-            FlingStage.FLIGHT -> CenteredHeading("Go, Donny!", MaterialTheme.typography.titleMedium)
+            FlingStage.FLIGHT -> CenteredHeading("Go, Penny!", MaterialTheme.typography.titleMedium)
             FlingStage.LANDING -> CenteredHeading("Splat!", MaterialTheme.typography.titleMedium)
             FlingStage.RESULTS -> {
                 GameOverHeading()
