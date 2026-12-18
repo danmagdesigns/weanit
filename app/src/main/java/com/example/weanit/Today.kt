@@ -285,31 +285,23 @@ internal fun Today(
                 dismiss()
             }
             Secondary("Yes, enter the actual time") { if (weedReady()) prompt = "firstActual" }
-            Secondary("Still waiting") {
+            Secondary("Not yet") {
                 if (cap == 0) {
                     save(startDay(now()))
                     dismiss()
                 } else prompt = "firstPlan"
             }
         }
-        "firstActual", "firstPlan" -> {
-            val actual = prompt == "firstActual"
-            val initial = if (actual) now() else maxOf(profile.first, now())
-            TimeDialog(
-                if (actual) "First ${profile.unit} time" else "Intended first ${profile.unit}",
-                initial, dismiss, if (actual) "Log first ${profile.unit}" else "Start day",
-                validate = { minute ->
-                    when {
-                        actual && minute > now() -> "Enter a time that has already passed."
-                        !actual && minute < now() -> "Choose now or a later time today."
-                        else -> null
-                    }
-                }
-            ) { minute ->
-                val started = startDay(minute)
-                save(if (actual) started.log(minute, from = now(), product = product, use = weedUse()) else started.plan())
-                dismiss()
-            }
+        "firstPlan" -> FirstPlanDialog(profile, now(), dismiss) { minute ->
+            save(startDay(minute).plan())
+            dismiss()
+        }
+        "firstActual" -> TimeDialog(
+            "First ${profile.unit} time", now(), dismiss, "Log first ${profile.unit}",
+            validate = { minute -> if (minute > now()) "Enter a time that has already passed." else null }
+        ) { minute ->
+            save(startDay(minute).log(minute, from = now(), product = product, use = weedUse()))
+            dismiss()
         }
         "log" -> if (day != null) {
             val over = day.actual.size >= day.cap
@@ -468,6 +460,51 @@ private fun PlanDialog(day: Day, usualFirst: Int, profile: Profile, dismiss: () 
                 save(day.copy(cap = requireNotNull(maximum), spacing = requireNotNull(interval),
                     bedtime = requireNotNull(bedtime), first = requireNotNull(firstMinute), manual = manual).plan(skipped + keep, now()))
             }
+        }
+    }
+}
+
+/** The quick choices for when today's first use is likely, in minutes from now. */
+private val FIRST_PLAN_DELAYS = listOf(30, 60, 120)
+
+/**
+ * Asked when the day starts before the first use. Instead of a bare time picker, it offers plain
+ * choices (not sure, in 30 minutes, at my usual time...) and explains what the time is for.
+ * The chosen time only sets where today's suggested times begin; it can be changed in Edit today's plan.
+ */
+@Composable
+private fun FirstPlanDialog(profile: Profile, now: Int, dismiss: () -> Unit, start: (Int) -> Unit) {
+    val clock = LocalClockFormat.current
+    // -1 means "Pick a time"; otherwise the minute of the day the plan starts from.
+    val options = buildList {
+        add("Not sure yet" to now)
+        if (profile.first > now) add("At my usual time · ${timeLabel(profile.first, clock)}" to profile.first)
+        FIRST_PLAN_DELAYS.filter { now + it < 1440 }.forEach { delay ->
+            add("${if (delay < 60) "In $delay minutes" else if (delay == 60) "In 1 hour" else "In ${delay / 60} hours"} · ${timeLabel(now + delay, clock)}" to now + delay)
+        }
+        add("Pick a time" to -1)
+    }
+    var choice by rememberSaveable { mutableIntStateOf(0) }
+    var time by rememberSaveable { mutableStateOf(timeLabel(maxOf(profile.first, now) % 1440)) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    DialogContent("When will you have your first ${profile.unit}?", dismiss) {
+        Body("Wean It spaces out today's suggested times from here. You can change it later in Edit today's plan.")
+        options.forEachIndexed { index, (label, _) ->
+            Choice(label, choice == index) { choice = index; error = null }
+        }
+        if (options.getOrNull(choice)?.second == -1) {
+            TimeFields("Time", time) { time = it; error = null }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        DialogSave("Save and start day") {
+            val picked = options.getOrNull(choice)?.second ?: now
+            val minute = if (picked >= 0) picked else parseTimeField(time)?.takeIf { it < 1440 }
+            error = when {
+                minute == null -> "Enter minutes from 00 to 59."
+                minute < now -> "Choose now or a later time today."
+                else -> null
+            }
+            if (error == null && minute != null) start(minute)
         }
     }
 }

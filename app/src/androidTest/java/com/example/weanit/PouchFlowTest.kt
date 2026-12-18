@@ -31,7 +31,7 @@ class PouchFlowTest {
                         tracker = value
                         saved = value
                     }
-                    WeanItTheme(false) {
+                    WeanItTheme(false, AccentTheme.DEFAULT) {
                         if (tracker.profile == null) Onboarding { update(tracker.copy(profile = it)) }
                         else Today(tracker, date, { update(tracker.withDay(it)) }, {}, now = { clock })
                     }
@@ -110,7 +110,7 @@ class PouchFlowTest {
             scenario.onActivity { activity ->
                 activity.setContent {
                     var tracker by remember { mutableStateOf(saved) }
-                    WeanItTheme(false) {
+                    WeanItTheme(false, AccentTheme.DEFAULT) {
                         Today(tracker, date, { day ->
                             tracker = tracker.withDay(day)
                             saved = tracker
@@ -139,7 +139,7 @@ class PouchFlowTest {
             scenario.onActivity { activity ->
                 activity.setContent {
                     var tracker by remember { mutableStateOf(saved) }
-                    WeanItTheme(false) {
+                    WeanItTheme(false, AccentTheme.DEFAULT) {
                         Today(tracker, date, { day ->
                             tracker = tracker.withDay(day)
                             saved = tracker
@@ -181,7 +181,7 @@ class PouchFlowTest {
             scenario.onActivity { activity ->
                 activity.setContent {
                     var tracker by remember { mutableStateOf(saved) }
-                    WeanItTheme(false) {
+                    WeanItTheme(false, AccentTheme.DEFAULT) {
                         Today(tracker, date, { day ->
                             tracker = tracker.withDay(day)
                             saved = tracker
@@ -219,7 +219,7 @@ class PouchFlowTest {
                     activity.setContent {
                         var tracker by remember { mutableStateOf(saved) }
                         val save: (Day) -> Unit = { day -> tracker = tracker.withDay(day); saved = tracker }
-                        WeanItTheme(false) {
+                        WeanItTheme(false, AccentTheme.DEFAULT) {
                             if (habit == Habit.ALCOHOL) AlcoholToday(tracker, date, save, craving = {})
                             else VapeToday(tracker, date, save, craving = {}) {}
                         }
@@ -247,7 +247,7 @@ class PouchFlowTest {
             scenario.onActivity { activity ->
                 activity.setContent {
                     var tracker by remember { mutableStateOf(saved) }
-                    WeanItTheme(false) {
+                    WeanItTheme(false, AccentTheme.DEFAULT) {
                         Today(tracker, date, { day ->
                             tracker = tracker.withDay(day)
                             saved = tracker
