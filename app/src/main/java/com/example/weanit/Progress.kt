@@ -124,11 +124,12 @@ internal fun Progress(tracker: Tracker, today: String, save: (Tracker) -> Unit, 
 }
 
 // Games are drawn with GameTextSize: their play areas keep the normal text size whatever the Text size setting.
-private enum class CravingPage { TOOLS, GAMES, RUN, FOUNDRY, PENGUIN, NIGHT, WORM, SOLITAIRE, HISTORY, WALK, STRETCH, DRAW, GALLERY }
+private enum class CravingPage { TOOLS, GAMES, RUN, FOUNDRY, PENGUIN, NIGHT, WORM, SOLITAIRE, HISTORY, WALK, STRETCH, DRAW, GALLERY, MUSIC }
 
 private enum class CravingTool(val label: String, val prompt: String, val seconds: Int = 0) {
     GAMES("Play a Game", "Pick one of the craving games."),
     DRAW("Drawing", "Sketch, doodle or paint whatever comes to mind."),
+    MUSIC("Music Maker", "Tap pads to build a beat from loops."),
     WALK("Walking", "Take a short walk. Notice what you can see and hear as you go."),
     BREATHING("Breathing", "Take easy, slow breaths. Let each breath out gently.", 60),
     MEDITATION("Meditation", "Sit somewhere comfortable. Notice your breath and gently return to it when your attention wanders.", 60),
@@ -197,6 +198,10 @@ internal fun Craving(
             key(drawingPath) {
                 PaintTool(profile, drawingPath?.let { java.io.File(it) }, showGallery = { page = CravingPage.GALLERY }) { page = CravingPage.TOOLS }
             }
+            return
+        }
+        CravingPage.MUSIC -> {
+            MusicMakerTool(profile) { page = CravingPage.TOOLS }
             return
         }
         CravingPage.GALLERY -> {
@@ -285,6 +290,7 @@ internal fun Craving(
                     CravingTool.WALK -> page = CravingPage.WALK
                     CravingTool.STRETCH -> page = CravingPage.STRETCH
                     CravingTool.DRAW -> { drawingPath = null; page = CravingPage.DRAW }
+                    CravingTool.MUSIC -> page = CravingPage.MUSIC
                     else -> {
                         tool = item
                         remaining = item.seconds

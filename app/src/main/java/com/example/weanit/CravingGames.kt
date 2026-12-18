@@ -296,6 +296,7 @@ private fun ActivityHistoryRow(entry: ActivityLog, clock: ClockFormat, unit: Dis
             "${entry.stretches} ${if (entry.stretches == 1) "stretch" else "stretches"}", playTimeLabel(entry.millis)
         )
         ActivityKind.DRAW -> listOf("${playTimeLabel(entry.millis)} drawing")
+        ActivityKind.MUSIC -> listOf("${playTimeLabel(entry.millis)} making music")
     }
     Panel {
         Text("${dateLabel(day)} · ${timeLabel(minute, clock)}")

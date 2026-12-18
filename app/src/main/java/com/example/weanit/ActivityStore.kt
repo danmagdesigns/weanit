@@ -9,7 +9,8 @@ import kotlin.math.roundToInt
 internal enum class ActivityKind(val key: String, val title: String) {
     WALK("walk", "Walking"),
     STRETCH("stretch", "Stretching"),
-    DRAW("draw", "Drawing")
+    DRAW("draw", "Drawing"),
+    MUSIC("music", "Music Maker")
 }
 
 /** One finished walk, stretch session or drawing session. [rating] is null when the urge rating was skipped. */
@@ -88,6 +89,19 @@ internal class ActivityStore(context: Context) {
     var distanceUnit: DistanceUnit?
         get() = prefs.getString("walk_unit", null)?.let { name -> DistanceUnit.entries.firstOrNull { it.name == name } }
         set(value) { prefs.edit().putString("walk_unit", value?.name).apply() }
+
+    var musicBpm: Int
+        get() = prefs.getInt("music_bpm", MusicSynth.DEFAULT_BPM.toInt())
+        set(value) { prefs.edit().putInt("music_bpm", value.coerceIn(MusicSynth.MIN_BPM, MusicSynth.MAX_BPM)).apply() }
+
+    var musicTranspose: Int
+        get() = prefs.getInt("music_transpose", 0)
+        set(value) { prefs.edit().putInt("music_transpose", value.coerceIn(-6, 6)).apply() }
+
+    /** Swing as a whole percentage, 0 to 50. */
+    var musicSwing: Int
+        get() = prefs.getInt("music_swing", 0)
+        set(value) { prefs.edit().putInt("music_swing", value.coerceIn(0, 50)).apply() }
 
     var stepLengthCm: Int
         get() = prefs.getInt("walk_step_length_cm", DEFAULT_STEP_LENGTH_CM)
