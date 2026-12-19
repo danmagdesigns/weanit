@@ -94,9 +94,21 @@ internal class ActivityStore(context: Context) {
         get() = prefs.getInt("music_bpm", MusicSynth.DEFAULT_BPM.toInt())
         set(value) { prefs.edit().putInt("music_bpm", value.coerceIn(MusicSynth.MIN_BPM, MusicSynth.MAX_BPM)).apply() }
 
+    var musicPack: MusicPack
+        get() = prefs.getString("music_pack", null)?.let { name -> MusicPack.entries.firstOrNull { it.name == name } } ?: MusicPack.HOUSE
+        set(value) { prefs.edit().putString("music_pack", value.name).apply() }
+
     var musicTranspose: Int
-        get() = prefs.getInt("music_transpose", 0)
-        set(value) { prefs.edit().putInt("music_transpose", value.coerceIn(-6, 6)).apply() }
+        get() = prefs.getInt("music_transpose", 0).coerceIn(-6, 5)
+        set(value) { prefs.edit().putInt("music_transpose", value.coerceIn(-6, 5)).apply() }
+
+    var musicPerfectSync: Boolean
+        get() = prefs.getBoolean("music_perfect_sync", true)
+        set(value) { prefs.edit().putBoolean("music_perfect_sync", value).apply() }
+
+    var musicMajor: Boolean
+        get() = prefs.getBoolean("music_major", musicPack.defaultMajor)
+        set(value) { prefs.edit().putBoolean("music_major", value).apply() }
 
     /** Swing as a whole percentage, 0 to 50. */
     var musicSwing: Int

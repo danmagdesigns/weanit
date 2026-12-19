@@ -13,8 +13,8 @@ android {
         applicationId = "app.weanit"
         minSdk = 24
         targetSdk = 37
-        versionCode = 116
-        versionName = "0.6.62"
+        versionCode = 121
+        versionName = "0.6.67"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
