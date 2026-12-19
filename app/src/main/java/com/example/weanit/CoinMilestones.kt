@@ -9,14 +9,20 @@ internal enum class CoinMilestone(
     FIRST_LOG("first-log", "Log your first Wean It", "Make your first entry", 1),
     WEEK_ONE("week-one", "Week 1", "Finish 7 daily check-ins", 7),
     GAME_HOUR("game-hour", "Game Hour", "Play distraction games for a combined 60 minutes in a single day.", 1),
-    // Goal coins sit just before On Plan in the Achievements list.
+    // Craving tool coins sit with Game Hour, as they're earned the same way: by using the tools.
+    FIRST_STEPS("first-steps", "First Steps", "Finish your first walk with the Walking craving tool", 1),
+    // Goal coins sit just before On Plan in the Achievements list: daily goals first, then weekly goals.
     PERFECT_DAY("perfect-day", "Perfect Day", "Meet all 3 daily goals in one day", 1),
     GOAL_STREAK_3("goal-streak-3", "3-Day Goal Streak", "Meet all 3 daily goals 3 days in a row", 3),
     GOAL_STREAK_7("goal-streak-7", "7-Day Goal Streak", "Meet all 3 daily goals 7 days in a row", 7),
     GOAL_STREAK_14("goal-streak-14", "14-Day Goal Streak", "Meet all 3 daily goals 14 days in a row", 14),
-    PERFECT_WEEK("perfect-week", "Perfect Week", "Meet all 3 weekly goals in one week", 1),
     GOAL_GETTER_10("goal-getter-10", "Goal Getter 10", "Meet 10 daily goals", 10),
     GOAL_GETTER_30("goal-getter-30", "Goal Getter 30", "Meet 30 daily goals", 30),
+    WEEKLY_WIN("weekly-win", "Weekly Win", "Meet your first weekly goal", 1),
+    PERFECT_WEEK("perfect-week", "Perfect Week", "Meet all 3 weekly goals in one week", 1),
+    WEEKLY_10("weekly-10", "Weekly 10", "Meet 10 weekly goals", 10),
+    WEEKLY_25("weekly-25", "Weekly 25", "Meet 25 weekly goals", 25),
+    PERFECT_MONTH("perfect-month", "Perfect Month", "Have 4 Perfect Weeks in a row", 4),
     ON_PLAN("on-plan", "On Plan", "Finish 7 days at or below your daily cap", 7),
     WEEK_TWO("week-two", "Week 2", "Finish 14 daily check-ins", 14),
     WEEK_THREE("week-three", "Week 3", "Finish 21 daily check-ins", 21),
@@ -41,6 +47,8 @@ internal enum class CoinMilestone(
         ON_PLAN -> "days on plan"
         GOAL_STREAK_3, GOAL_STREAK_7, GOAL_STREAK_14 -> "days in a row"
         GOAL_GETTER_10, GOAL_GETTER_30 -> "goals met"
+        WEEKLY_WIN, WEEKLY_10, WEEKLY_25 -> "weekly goals met"
+        PERFECT_MONTH -> "Perfect Weeks in a row"
         else -> "finished check-ins"
     }
 
@@ -49,6 +57,11 @@ internal enum class CoinMilestone(
         FIRST_LOG -> "Congratulations on your very first entry! Every journey starts with a single page, and you’ve just written yours. Being honest about where you’re starting takes real courage. Keep logging and this page will grow into a story you can be proud of."
         WEEK_ONE -> "Seven check-ins, and something has started to grow! Like a seedling reaching for the sun, you’ve planted the habit of noticing your habits. That’s the hardest part done. Keep watering it with each check-in and watch how much it grows."
         GAME_HOUR -> "Game on! You spent a whole hour in one day riding out urges with the games. Every minute you played was a minute the craving didn’t get its way. Next time an urge hits, remember you’ve already beaten it like this before."
+        FIRST_STEPS -> "Your first walk is done! Lacing up and heading out instead of giving in to a craving is a brilliant swap. Every step put a little more distance between you and the habit. Keep these trainers handy, because your next walk is waiting."
+        WEEKLY_WIN -> "Your first weekly goal, and the trophy is yours! Goals that take a whole week ask for patience, and you showed it. This is your first win of many. Keep an eye on this week's goals and go for the next one."
+        WEEKLY_10 -> "Ten weekly goals ticked off! Your checklist keeps growing, and each tick shows you sticking with it week after week. That kind of consistency is what real change is made of. Keep ticking them off."
+        WEEKLY_25 -> "Twenty-five weekly goals met, and that deserves a medal! Months of steady effort have gone into this one. You keep proving to yourself that you can do it. Wear it with pride and keep going."
+        PERFECT_MONTH -> "Four Perfect Weeks in a row, a whole perfect month! You met every weekly goal for four weeks running, and that's royal work. Think about what made this month work and hold on to it. You've earned this crown, so wear it well."
         PERFECT_DAY -> "Three out of three, a perfect day! You met every one of today’s goals. Think about what made today work, like what you did, where you were or who you were with. You’ve proved you can do it, so see if you can do it again tomorrow."
         GOAL_STREAK_3 -> "Three perfect days in a row! Each day was a stepping stone, and you’ve crossed three without slipping. Steady steps like these are how big changes really happen. Keep your footing and head for the next stone."
         GOAL_STREAK_7 -> "A full week of perfect days! Your kite is properly up in the air now, and you’re the one holding the string. Seven days in a row shows this isn’t luck, it’s you. Keep a steady hand and see how high it can fly."
@@ -74,7 +87,7 @@ internal enum class CoinMilestone(
     }
 
     fun estimatedSavings(tracker: Tracker): Double? {
-        if (this == GAME_HOUR || isGoalCoin) return null
+        if (this == GAME_HOUR || this == FIRST_STEPS || isGoalCoin) return null
         val profile = tracker.profile ?: return null
         if (profile.costPerPouch <= 0) return null
         val days = tracker.days.values.sortedBy { it.date }
@@ -97,6 +110,7 @@ internal enum class CoinMilestone(
 
     fun progress(tracker: Tracker): Int = when (this) {
         GAME_HOUR -> 0 // Game time is shared across habits and tracked separately.
+        FIRST_STEPS -> 0 // Walks are shared across habits and tracked separately, like Game Hour.
         FIRST_LOG -> if (tracker.days.values.any { (it.usageTotal ?: 0.0) > 0 }) 1 else 0
         WEEK_ONE, WEEK_TWO, WEEK_THREE, MONTH_ONE, MONTH_TWO, MONTH_THREE,
         MONTH_FOUR, MONTH_FIVE, MONTH_SIX, MONTH_SEVEN, MONTH_EIGHT, MONTH_NINE,
@@ -108,12 +122,15 @@ internal enum class CoinMilestone(
         GOAL_STREAK_3, GOAL_STREAK_7, GOAL_STREAK_14 -> if (tracker.goalsEnabled) tracker.longestGoalStreak() else 0
         PERFECT_WEEK -> if (tracker.goalsEnabled) tracker.perfectWeekCount(todayDate()) else 0
         GOAL_GETTER_10, GOAL_GETTER_30 -> if (tracker.goalsEnabled) tracker.dailyGoalsMet() else 0
+        WEEKLY_WIN, WEEKLY_10, WEEKLY_25 -> if (tracker.goalsEnabled) tracker.weeklyGoalsMet(todayDate()) else 0
+        PERFECT_MONTH -> if (tracker.goalsEnabled) tracker.longestPerfectWeekRun(todayDate()) else 0
     }
 }
 
 private val goalCoins = setOf(
     CoinMilestone.PERFECT_DAY, CoinMilestone.GOAL_STREAK_3, CoinMilestone.GOAL_STREAK_7, CoinMilestone.GOAL_STREAK_14,
-    CoinMilestone.PERFECT_WEEK, CoinMilestone.GOAL_GETTER_10, CoinMilestone.GOAL_GETTER_30
+    CoinMilestone.PERFECT_WEEK, CoinMilestone.GOAL_GETTER_10, CoinMilestone.GOAL_GETTER_30,
+    CoinMilestone.WEEKLY_WIN, CoinMilestone.WEEKLY_10, CoinMilestone.WEEKLY_25, CoinMilestone.PERFECT_MONTH
 )
 
 internal fun isOnPlan(day: Day): Boolean =

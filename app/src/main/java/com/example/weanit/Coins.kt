@@ -30,9 +30,15 @@ import androidx.compose.ui.unit.dp
 import java.io.FileNotFoundException
 
 @Composable
-internal fun Coins(tracker: Tracker, selected: CoinMilestone?, gameHourEarned: Boolean, select: (CoinMilestone?) -> Unit) {
+internal fun Coins(
+    tracker: Tracker, selected: CoinMilestone?, gameHourEarned: Boolean, firstStepsEarned: Boolean,
+    select: (CoinMilestone?) -> Unit
+) {
     val gridState = rememberLazyGridState()
-    val unlocked = tracker.unlockedCoins() + if (gameHourEarned) setOf(CoinMilestone.GAME_HOUR.id) else emptySet()
+    // Game Hour and First Steps are shared across habits, so they're tracked outside the habit's own history.
+    val unlocked = tracker.unlockedCoins() +
+        (if (gameHourEarned) setOf(CoinMilestone.GAME_HOUR.id) else emptySet()) +
+        (if (firstStepsEarned) setOf(CoinMilestone.FIRST_STEPS.id) else emptySet())
     val milestones = CoinMilestone.entries.filter {
         (tracker.profile?.habit != Habit.ALCOHOL || it != CoinMilestone.ON_PLAN) &&
             // Goal coins are hidden while goals are off, unless already earned.
@@ -188,6 +194,11 @@ private fun CoinArtwork(milestone: CoinMilestone, earned: Boolean, size: Dp) {
         val mark = when (milestone) {
             CoinMilestone.FIRST_LOG -> "1"
             CoinMilestone.GAME_HOUR -> "60"
+            CoinMilestone.FIRST_STEPS -> "1st"
+            CoinMilestone.WEEKLY_WIN -> "W1"
+            CoinMilestone.WEEKLY_10 -> "W10"
+            CoinMilestone.WEEKLY_25 -> "W25"
+            CoinMilestone.PERFECT_MONTH -> "M★"
             CoinMilestone.WEEK_ONE -> "01"
             CoinMilestone.WEEK_TWO -> "2"
             CoinMilestone.WEEK_THREE -> "3"

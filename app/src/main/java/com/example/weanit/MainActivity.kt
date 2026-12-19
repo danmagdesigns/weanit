@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -143,8 +144,20 @@ private fun WeanIt(tracker: Tracker, dark: Boolean, openWalkRequest: Int, save: 
             unlockQueue = ArrayList(unlockQueue + CoinMilestone.GAME_HOUR.id)
         }
     }
+    val activityStore = remember(context) { ActivityStore(context) }
+    var firstStepsEarned by remember(context) { mutableStateOf(activityStore.records().walks > 0) }
+    /** First Steps is earned by finishing a walk, which happens inside the craving tools; checked when they close. */
+    fun checkFirstSteps() {
+        if (activityStore.firstStepsCelebrated || activityStore.records().walks == 0) return
+        activityStore.firstStepsCelebrated = true
+        firstStepsEarned = true
+        unlockQueue = ArrayList(unlockQueue + CoinMilestone.FIRST_STEPS.id)
+    }
     LaunchedEffect(craving) {
-        if (!craving) checkGameHour()
+        if (!craving) {
+            checkGameHour()
+            checkFirstSteps()
+        }
     }
     val gameHourOverCraving = craving && newAchievement == CoinMilestone.GAME_HOUR
     var today by remember { mutableStateOf(todayDate()) }
@@ -269,7 +282,7 @@ private fun WeanIt(tracker: Tracker, dark: Boolean, openWalkRequest: Int, save: 
                     }
                 }
                 tab == Tab.PROGRESS -> Progress(tracker, today, save, saveDay)
-                tab == Tab.COINS -> Coins(tracker, selectedCoin, gameHourEarned) { selectedCoin = it }
+                tab == Tab.COINS -> Coins(tracker, selectedCoin, gameHourEarned, firstStepsEarned) { selectedCoin = it }
                 tab == Tab.SETTINGS -> Screen {
                     Header("Settings")
                     HabitSettings(tracker, save) { addingHabit = true }
@@ -303,6 +316,7 @@ private fun WeanIt(tracker: Tracker, dark: Boolean, openWalkRequest: Int, save: 
                     CheckInReminderSetting()
                     BackupRestoreSettings()
                     Secondary("About Wean It") { showingAbout = true }
+                    DiscordLink()
 
                 }
             }
@@ -420,3 +434,29 @@ internal fun Field(label: String, value: String, prefix: String = "", change: (S
     )
 }
 
+private const val DISCORD_INVITE = "https://discord.gg/9uepVg5Kb5"
+
+/** A centred Discord logo at the bottom of Settings. Tapping it opens the Wean It Discord server. */
+@Composable
+private fun DiscordLink() {
+    val context = LocalContext.current
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+        IconButton(
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(DISCORD_INVITE))
+                    )
+                }
+            },
+            modifier = Modifier.size(64.dp)
+        ) {
+            // No visible text, but TalkBack still says where the button goes.
+            Image(
+                painter = painterResource(R.drawable.ic_discord),
+                contentDescription = "Join the Wean It Discord",
+                modifier = Modifier.size(44.dp)
+            )
+        }
+    }
+}

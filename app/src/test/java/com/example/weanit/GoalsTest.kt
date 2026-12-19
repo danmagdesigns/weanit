@@ -88,8 +88,11 @@ class GoalsTest {
         assertTrue(CoinMilestone.PERFECT_DAY.id in history.unlockedCoins())
         // A week that goals arrived part-way through counts only from that day.
         assertEquals(2, history.weeklyGoals(shiftDate(start, 7), shiftDate(start, 10))[0].value)
+        // Goal coins sit together just before On Plan: daily goals first, then weekly goals.
         val order = CoinMilestone.entries.map { it.id }
-        assertEquals(order.indexOf("on-plan") - 1, order.indexOf("goal-getter-30"))
+        assertEquals(order.indexOf("on-plan") - 1, order.indexOf("perfect-month"))
+        val goalPositions = CoinMilestone.entries.filter { it.isGoalCoin }.map { order.indexOf(it.id) }
+        assertEquals((goalPositions.min()..goalPositions.max()).toList(), goalPositions.sorted())
     }
 
     @Test fun weeklyGoalsUseLastWeeksCravingsAndCountToolUses() {
@@ -105,6 +108,12 @@ class GoalsTest {
         assertEquals(listOf(GoalState.DONE, GoalState.DONE, GoalState.DONE), goals.map { it.state })
         assertEquals(thisWeekStart, profile.weekStart(shiftDate(thisWeekStart, 6)))
         assertEquals(1, history.perfectWeekCount(shiftDate(thisWeekStart, 8)))
+        // The weekly goal coins count every weekly goal met, and Perfect Weeks in a row.
+        assertTrue(history.weeklyGoalsMet(shiftDate(thisWeekStart, 8)) >= 3)
+        assertEquals(1, history.longestPerfectWeekRun(shiftDate(thisWeekStart, 8)))
+        assertTrue(CoinMilestone.WEEKLY_WIN.id in history.unlockedCoins())
+        assertFalse(CoinMilestone.PERFECT_MONTH.id in history.unlockedCoins())
+        assertEquals(0, CoinMilestone.WEEKLY_10.progress(history.copy(goalsEnabled = false)))
     }
 
     @Test fun noticesNameEachGoalAndCombineWhenAllAreMet() {

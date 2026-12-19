@@ -349,6 +349,34 @@ internal fun Tracker.perfectWeekCount(today: String): Int {
     return count
 }
 
+/** Every weekly goal met so far, across all finished and current weeks. */
+internal fun Tracker.weeklyGoalsMet(today: String): Int {
+    val setup = profile ?: return 0
+    val last = days.keys.maxOrNull() ?: return 0
+    var start = setup.trackingSince
+    var count = 0
+    while (start <= last) {
+        if (goalsApply(shiftDate(start, 6))) count += weeklyGoals(start, today).count { it.state == GoalState.DONE }
+        start = shiftDate(start, 7)
+    }
+    return count
+}
+
+/** The most Perfect Weeks in a row so far. */
+internal fun Tracker.longestPerfectWeekRun(today: String): Int {
+    val setup = profile ?: return 0
+    val last = days.keys.maxOrNull() ?: return 0
+    var start = setup.trackingSince
+    var run = 0
+    var best = 0
+    while (start <= last) {
+        run = if (isPerfectWeek(start, today)) run + 1 else 0
+        best = maxOf(best, run)
+        start = shiftDate(start, 7)
+    }
+    return best
+}
+
 internal fun Profile.withCravingToolUse(date: String): Profile =
     copy(cravingToolUses = cravingToolUses + (date to (cravingToolUses[date] ?: 0) + 1))
 

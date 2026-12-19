@@ -90,6 +90,11 @@ internal class ActivityStore(context: Context) {
         get() = prefs.getString("walk_unit", null)?.let { name -> DistanceUnit.entries.firstOrNull { it.name == name } }
         set(value) { prefs.edit().putString("walk_unit", value?.name).apply() }
 
+    /** Set once the First Steps coin has been shown, so its pop-up only ever appears once. */
+    var firstStepsCelebrated: Boolean
+        get() = prefs.getBoolean("first_steps_celebrated", false)
+        set(value) { prefs.edit().putBoolean("first_steps_celebrated", value).apply() }
+
     var musicBpm: Int
         get() = prefs.getInt("music_bpm", MusicSynth.DEFAULT_BPM.toInt())
         set(value) { prefs.edit().putInt("music_bpm", value.coerceIn(MusicSynth.MIN_BPM, MusicSynth.MAX_BPM)).apply() }
