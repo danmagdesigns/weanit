@@ -109,4 +109,36 @@ class ActivityToolsTest {
             assertTrue(it.name, it.holdSeconds in 10..60)
         }
     }
+
+    @Test fun walkingCoinsNeedOneWalkAndHalfAnHourInOneGo() {
+        assertEquals(emptySet<String>(), ActivityRecords().walkCoins())
+        assertEquals(setOf("first-steps"), ActivityRecords(walks = 3, longestWalkMillis = HALF_HOUR_MILLIS - 1).walkCoins())
+        assertEquals(setOf("first-steps", "half-hour-hero"), ActivityRecords(walks = 1, longestWalkMillis = FULL_HOUR_MILLIS - 1).walkCoins())
+        assertEquals(setOf("first-steps", "half-hour-hero", "power-hour"), ActivityRecords(walks = 1, longestWalkMillis = FULL_HOUR_MILLIS).walkCoins())
+        // The walking coins sit together after First Steps, shortest walk first.
+        val order = CoinMilestone.entries.map { it.id }
+        assertEquals(order.indexOf("first-steps") + 1, order.indexOf("half-hour-hero"))
+        assertEquals(order.indexOf("half-hour-hero") + 1, order.indexOf("power-hour"))
+    }
+
+    @Test fun dailyReviewListsEachToolOnceWithItsTotalTime() {
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        val day = 1_766_966_400_000L  // 2025-12-29 00:00 UTC
+        fun log(kind: ActivityKind, at: Long, mins: Long, habit: String = "Vaping") =
+            ActivityLog(timestamp = day + at, habit = habit, kind = kind, rating = null, millis = mins * 60_000L)
+        val logs = listOf(
+            log(ActivityKind.WALK, 3_600_000L, 40), log(ActivityKind.WALK, 7_200_000L, 30),
+            log(ActivityKind.STRETCH, 9_000_000L, 5), log(ActivityKind.DRAW, 10_000_000L, 12),
+            log(ActivityKind.MUSIC, 86_400_000L + 1_000L, 20),       // the next day
+            log(ActivityKind.STRETCH, 9_500_000L, 9, habit = "Alcohol")  // another habit
+        )
+        val used = toolTimeOn(logs, "2025-12-29", setOf("Vaping"), utc)
+        assertEquals(listOf(ActivityKind.DRAW, ActivityKind.WALK, ActivityKind.STRETCH), used.map { it.first })
+        assertEquals("1 hr 10 mins", toolTimeLabel(used.first { it.first == ActivityKind.WALK }.second))
+        assertEquals("5 mins", toolTimeLabel(5 * 60_000L))
+        assertEquals("2 hrs", toolTimeLabel(120 * 60_000L))
+        assertEquals("1 hr 1 min", toolTimeLabel(61 * 60_000L))
+        assertEquals("40 secs", toolTimeLabel(40_000L))
+        assertTrue(toolTimeOn(logs, "2025-12-28", setOf("Vaping"), utc).isEmpty())
+    }
 }

@@ -31,14 +31,13 @@ import java.io.FileNotFoundException
 
 @Composable
 internal fun Coins(
-    tracker: Tracker, selected: CoinMilestone?, gameHourEarned: Boolean, firstStepsEarned: Boolean,
+    tracker: Tracker, selected: CoinMilestone?, gameHourEarned: Boolean, activityCoins: Set<String>,
     select: (CoinMilestone?) -> Unit
 ) {
     val gridState = rememberLazyGridState()
-    // Game Hour and First Steps are shared across habits, so they're tracked outside the habit's own history.
+    // Game Hour and the walking coins are shared across habits, so they're tracked outside the habit's own history.
     val unlocked = tracker.unlockedCoins() +
-        (if (gameHourEarned) setOf(CoinMilestone.GAME_HOUR.id) else emptySet()) +
-        (if (firstStepsEarned) setOf(CoinMilestone.FIRST_STEPS.id) else emptySet())
+        (if (gameHourEarned) setOf(CoinMilestone.GAME_HOUR.id) else emptySet()) + activityCoins
     val milestones = CoinMilestone.entries.filter {
         (tracker.profile?.habit != Habit.ALCOHOL || it != CoinMilestone.ON_PLAN) &&
             // Goal coins are hidden while goals are off, unless already earned.
@@ -122,6 +121,20 @@ internal fun AchievementDetail(
                 else "${60 - minutes} more ${if (60 - minutes == 1) "minute" else "minutes"} today to earn it. Time from every game adds together.")
             Body("The count starts again at midnight.")
         }
+        // Walk-length coins show the longest walk so far.
+        val walkMinutes = milestone.walkMinutesNeeded()
+        if (!earned && walkMinutes != null) {
+            val context = LocalContext.current
+            val longest = remember(context) { ActivityStore(context).records().longestWalkMillis }
+            val minutes = (longest / 60_000L).toInt().coerceIn(0, walkMinutes)
+            val label = if (minutes == 1) "1 min" else "$minutes mins"
+            SummaryFigures(listOf(SummaryValue("Longest walk", "$label of $walkMinutes")))
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { minutes / walkMinutes.toFloat() },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Body("It needs to be one walk. Separate walks don't add together.")
+        }
         // Locked coins show how far along you are.
         if (!earned && milestone.target > 1 && milestone != CoinMilestone.GAME_HOUR) {
             val done = milestone.progress(tracker).coerceIn(0, milestone.target)
@@ -195,6 +208,8 @@ private fun CoinArtwork(milestone: CoinMilestone, earned: Boolean, size: Dp) {
             CoinMilestone.FIRST_LOG -> "1"
             CoinMilestone.GAME_HOUR -> "60"
             CoinMilestone.FIRST_STEPS -> "1st"
+            CoinMilestone.HALF_HOUR_HERO -> "30m"
+            CoinMilestone.POWER_HOUR -> "60m"
             CoinMilestone.WEEKLY_WIN -> "W1"
             CoinMilestone.WEEKLY_10 -> "W10"
             CoinMilestone.WEEKLY_25 -> "W25"

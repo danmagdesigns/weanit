@@ -145,18 +145,21 @@ private fun WeanIt(tracker: Tracker, dark: Boolean, openWalkRequest: Int, save: 
         }
     }
     val activityStore = remember(context) { ActivityStore(context) }
-    var firstStepsEarned by remember(context) { mutableStateOf(activityStore.records().walks > 0) }
-    /** First Steps is earned by finishing a walk, which happens inside the craving tools; checked when they close. */
-    fun checkFirstSteps() {
-        if (activityStore.firstStepsCelebrated || activityStore.records().walks == 0) return
-        activityStore.firstStepsCelebrated = true
-        firstStepsEarned = true
-        unlockQueue = ArrayList(unlockQueue + CoinMilestone.FIRST_STEPS.id)
+    var activityCoinsEarned by remember(context) { mutableStateOf(activityStore.records().walkCoins()) }
+    /** Walking coins are earned inside the craving tools, so they're checked when the tools close. */
+    fun checkActivityCoins() {
+        val earned = activityStore.records().walkCoins()
+        activityCoinsEarned = earned
+        val fresh = earned - activityStore.celebratedActivityCoins
+        if (fresh.isEmpty()) return
+        activityStore.celebratedActivityCoins = activityStore.celebratedActivityCoins + fresh
+        // Pop-ups show in the same order as the Achievements list.
+        unlockQueue = ArrayList(unlockQueue + CoinMilestone.entries.map { it.id }.filter { it in fresh })
     }
     LaunchedEffect(craving) {
         if (!craving) {
             checkGameHour()
-            checkFirstSteps()
+            checkActivityCoins()
         }
     }
     val gameHourOverCraving = craving && newAchievement == CoinMilestone.GAME_HOUR
@@ -282,7 +285,7 @@ private fun WeanIt(tracker: Tracker, dark: Boolean, openWalkRequest: Int, save: 
                     }
                 }
                 tab == Tab.PROGRESS -> Progress(tracker, today, save, saveDay)
-                tab == Tab.COINS -> Coins(tracker, selectedCoin, gameHourEarned, firstStepsEarned) { selectedCoin = it }
+                tab == Tab.COINS -> Coins(tracker, selectedCoin, gameHourEarned, activityCoinsEarned) { selectedCoin = it }
                 tab == Tab.SETTINGS -> Screen {
                     Header("Settings")
                     HabitSettings(tracker, save) { addingHabit = true }

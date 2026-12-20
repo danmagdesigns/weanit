@@ -39,6 +39,13 @@ internal fun DayReview(tracker: Tracker, day: Day, saveDay: (Day) -> Unit, back:
             if (millis > 0) game to millis else null
         }
     }
+    // Walking, stretching, drawing and Music Maker time for this day, shown as one line per tool.
+    val toolsUsed = remember(context, day.date, gamesPlayed) {
+        val labels = setOf(profile.habitName) +
+            day.pouches?.products.orEmpty().map { it.name } +
+            day.pouches?.used.orEmpty().map { it.name }
+        toolTimeOn(ActivityStore(context).logs(), day.date, labels)
+    }
     // Remembered entries can be added to finished and rough days alike; rough totals grow with them.
     val canAdd = day.status == DayStatus.FINISHED || day.status == DayStatus.ROUGH
     var changing by rememberSaveable(day.date) { mutableStateOf(false) }
@@ -143,6 +150,10 @@ internal fun DayReview(tracker: Tracker, day: Day, saveDay: (Day) -> Unit, back:
                     Body("${game.title} · ${playTimeLabel(millis).removeSuffix(" 0s")}")
                 }
             }
+        }
+        if (toolsUsed.isNotEmpty()) Panel {
+            CenteredHeading("Craving tools used", MaterialTheme.typography.titleMedium)
+            toolsUsed.forEach { (kind, millis) -> Body("${kind.title} · ${toolTimeLabel(millis)}") }
         }
         if (times.isNotEmpty() || day.vaping?.entries?.isNotEmpty() == true) Panel {
             run {

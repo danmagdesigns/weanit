@@ -95,6 +95,13 @@ internal class ActivityStore(context: Context) {
         get() = prefs.getBoolean("first_steps_celebrated", false)
         set(value) { prefs.edit().putBoolean("first_steps_celebrated", value).apply() }
 
+    /** Craving tool coins whose pop-up has been shown, so each one only ever appears once. */
+    var celebratedActivityCoins: Set<String>
+        get() = (prefs.getStringSet("celebrated_activity_coins", null).orEmpty() +
+            // Users from 0.6.68 had First Steps recorded with its own flag.
+            (if (firstStepsCelebrated) setOf(CoinMilestone.FIRST_STEPS.id) else emptySet()))
+        set(value) { prefs.edit().putStringSet("celebrated_activity_coins", HashSet(value)).apply() }
+
     var musicBpm: Int
         get() = prefs.getInt("music_bpm", MusicSynth.DEFAULT_BPM.toInt())
         set(value) { prefs.edit().putInt("music_bpm", value.coerceIn(MusicSynth.MIN_BPM, MusicSynth.MAX_BPM)).apply() }
@@ -172,5 +179,60 @@ internal class ActivityStore(context: Context) {
         /** Listed in [DataBackup.STORES] so walks, stretches and drawing time are backed up. */
         const val STORE_NAME = "craving_activities"
         private const val LOG_PREFIX = "log_"
+    }
+}
+
+/** A walk this long or longer earns the Half Hour Hero coin. */
+internal const val HALF_HOUR_MILLIS = 30 * 60_000L
+
+/** A walk this long or longer earns the Power Hour coin. */
+internal const val FULL_HOUR_MILLIS = 60 * 60_000L
+
+/** How long one walk must be for each walk-length coin, in minutes. */
+internal fun CoinMilestone.walkMinutesNeeded(): Int? = when (this) {
+    CoinMilestone.HALF_HOUR_HERO -> 30
+    CoinMilestone.POWER_HOUR -> 60
+    else -> null
+}
+
+/** The walking coins these records have earned. */
+internal fun ActivityRecords.walkCoins(): Set<String> = buildSet {
+    if (walks > 0) add(CoinMilestone.FIRST_STEPS.id)
+    if (longestWalkMillis >= HALF_HOUR_MILLIS) add(CoinMilestone.HALF_HOUR_HERO.id)
+    if (longestWalkMillis >= FULL_HOUR_MILLIS) add(CoinMilestone.POWER_HOUR.id)
+}
+
+/** The order craving tools appear in on the craving screen, used for the daily review list. */
+private val toolOrder = listOf(ActivityKind.DRAW, ActivityKind.MUSIC, ActivityKind.WALK, ActivityKind.STRETCH)
+
+/**
+ * Time spent in each craving tool on [date] (yyyy-MM-dd, the phone's own time zone), for the habits
+ * named in [habits]. Tools with no time that day are left out.
+ */
+internal fun toolTimeOn(
+    logs: List<ActivityLog>, date: String, habits: Set<String>,
+    zone: java.util.TimeZone = java.util.TimeZone.getDefault()
+): List<Pair<ActivityKind, Long>> {
+    val format = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).apply { timeZone = zone }
+    val totals = logs.filter { it.habit in habits && it.millis > 0 && format.format(java.util.Date(it.timestamp)) == date }
+        .groupBy { it.kind }
+        .mapValues { (_, day) -> day.sumOf { it.millis } }
+    return toolOrder.mapNotNull { kind -> totals[kind]?.let { kind to it } }
+}
+
+/** Craving tool time in plain words, such as "1 hr 10 mins", "25 mins" or "40 secs". */
+internal fun toolTimeLabel(millis: Long): String {
+    val totalMinutes = millis / 60_000L
+    if (totalMinutes == 0L) {
+        val seconds = (millis / 1000L).coerceAtLeast(1L)
+        return if (seconds == 1L) "1 sec" else "$seconds secs"
+    }
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    val minutePart = if (minutes == 1L) "1 min" else "$minutes mins"
+    return when {
+        hours == 0L -> minutePart
+        minutes == 0L -> if (hours == 1L) "1 hr" else "$hours hrs"
+        else -> "${if (hours == 1L) "1 hr" else "$hours hrs"} $minutePart"
     }
 }

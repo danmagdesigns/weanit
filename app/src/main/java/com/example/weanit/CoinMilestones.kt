@@ -11,6 +11,8 @@ internal enum class CoinMilestone(
     GAME_HOUR("game-hour", "Game Hour", "Play distraction games for a combined 60 minutes in a single day.", 1),
     // Craving tool coins sit with Game Hour, as they're earned the same way: by using the tools.
     FIRST_STEPS("first-steps", "First Steps", "Finish your first walk with the Walking craving tool", 1),
+    HALF_HOUR_HERO("half-hour-hero", "Half Hour Hero", "Go on a walk of 30 minutes or more with the Walking craving tool", 1),
+    POWER_HOUR("power-hour", "Power Hour", "Go on a walk of 60 minutes or more with the Walking craving tool", 1),
     // Goal coins sit just before On Plan in the Achievements list: daily goals first, then weekly goals.
     PERFECT_DAY("perfect-day", "Perfect Day", "Meet all 3 daily goals in one day", 1),
     GOAL_STREAK_3("goal-streak-3", "3-Day Goal Streak", "Meet all 3 daily goals 3 days in a row", 3),
@@ -39,6 +41,9 @@ internal enum class CoinMilestone(
     MONTH_ELEVEN("month-eleven", "11 Months", "Finish 330 daily check-ins", 330),
     YEAR_ONE("year-one", "1 Year", "Finish 365 daily check-ins", 365);
 
+    /** Coins earned with the craving tools. They are shared across habits, so they are tracked outside the habit history. */
+    val isActivityCoin: Boolean get() = this == FIRST_STEPS || this == HALF_HOUR_HERO || this == POWER_HOUR
+
     /** Goal coins only appear while goals are turned on. */
     val isGoalCoin: Boolean get() = this in goalCoins
 
@@ -57,6 +62,8 @@ internal enum class CoinMilestone(
         FIRST_LOG -> "Congratulations on your very first entry! Every journey starts with a single page, and you’ve just written yours. Being honest about where you’re starting takes real courage. Keep logging and this page will grow into a story you can be proud of."
         WEEK_ONE -> "Seven check-ins, and something has started to grow! Like a seedling reaching for the sun, you’ve planted the habit of noticing your habits. That’s the hardest part done. Keep watering it with each check-in and watch how much it grows."
         GAME_HOUR -> "Game on! You spent a whole hour in one day riding out urges with the games. Every minute you played was a minute the craving didn’t get its way. Next time an urge hits, remember you’ve already beaten it like this before."
+        POWER_HOUR -> "A full hour of walking, and you powered through every minute of it! That stopwatch says you have serious staying power. An hour is a long time to keep a craving at bay, and you did it on your own two feet. Charge up and go again whenever you need it."
+        HALF_HOUR_HERO -> "Half an hour on your feet! The clock hit 00:30 and you were still going strong. That is a proper walk, and a big chunk of time the craving never got a look in. You have shown you can keep going when it counts, so wear this one with pride."
         FIRST_STEPS -> "Your first walk is done! Lacing up and heading out instead of giving in to a craving is a brilliant swap. Every step put a little more distance between you and the habit. Keep these trainers handy, because your next walk is waiting."
         WEEKLY_WIN -> "Your first weekly goal, and the trophy is yours! Goals that take a whole week ask for patience, and you showed it. This is your first win of many. Keep an eye on this week's goals and go for the next one."
         WEEKLY_10 -> "Ten weekly goals ticked off! Your checklist keeps growing, and each tick shows you sticking with it week after week. That kind of consistency is what real change is made of. Keep ticking them off."
@@ -87,7 +94,7 @@ internal enum class CoinMilestone(
     }
 
     fun estimatedSavings(tracker: Tracker): Double? {
-        if (this == GAME_HOUR || this == FIRST_STEPS || isGoalCoin) return null
+        if (this == GAME_HOUR || isActivityCoin || isGoalCoin) return null
         val profile = tracker.profile ?: return null
         if (profile.costPerPouch <= 0) return null
         val days = tracker.days.values.sortedBy { it.date }
@@ -110,7 +117,7 @@ internal enum class CoinMilestone(
 
     fun progress(tracker: Tracker): Int = when (this) {
         GAME_HOUR -> 0 // Game time is shared across habits and tracked separately.
-        FIRST_STEPS -> 0 // Walks are shared across habits and tracked separately, like Game Hour.
+        FIRST_STEPS, HALF_HOUR_HERO, POWER_HOUR -> 0 // Walks are shared across habits and tracked separately, like Game Hour.
         FIRST_LOG -> if (tracker.days.values.any { (it.usageTotal ?: 0.0) > 0 }) 1 else 0
         WEEK_ONE, WEEK_TWO, WEEK_THREE, MONTH_ONE, MONTH_TWO, MONTH_THREE,
         MONTH_FOUR, MONTH_FIVE, MONTH_SIX, MONTH_SEVEN, MONTH_EIGHT, MONTH_NINE,
