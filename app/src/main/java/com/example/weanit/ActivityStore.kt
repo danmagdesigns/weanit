@@ -10,7 +10,9 @@ internal enum class ActivityKind(val key: String, val title: String) {
     WALK("walk", "Walking"),
     STRETCH("stretch", "Stretching"),
     DRAW("draw", "Drawing"),
-    MUSIC("music", "Music Maker")
+    MUSIC("music", "Music Maker"),
+    WATER("water", "Water"),
+    GUM("gum", "Gum")
 }
 
 /** One finished walk, stretch session or drawing session. [rating] is null when the urge rating was skipped. */
@@ -23,7 +25,17 @@ internal data class ActivityLog(
     val distanceMetres: Double = 0.0,
     val steps: Int = 0,
     val stretches: Int = 0,
-    val treadmill: Boolean = false
+    val treadmill: Boolean = false,
+    /** Water logged with the Water tool, always stored in ml. */
+    val waterMl: Double = 0.0,
+    /** Pieces logged with the Gum tool. */
+    val gumPieces: Int = 0,
+    /** The measurement a water log was typed in, so editing shows it the same way. */
+    val waterUnitKey: String? = null,
+    /** The bottle size used, for water logged in bottles. */
+    val bottleSizeMl: Int? = null,
+    /** The saved log's id, filled in when logs are read back. Empty for a log not saved yet. */
+    val id: String = ""
 )
 
 /** Personal bests and totals, worked out from the saved logs so they can never drift out of step. */
@@ -131,9 +143,33 @@ internal class ActivityStore(context: Context) {
         get() = prefs.getInt("walk_step_length_cm", DEFAULT_STEP_LENGTH_CM)
         set(value) { prefs.edit().putInt("walk_step_length_cm", value.coerceIn(STEP_LENGTH_RANGE)).apply() }
 
+    /** The unit the Water tool last used, also used for water totals in reports. */
+    var waterUnit: WaterUnit
+        get() = WaterUnit.entries.firstOrNull { it.key == prefs.getString("water_unit", null) } ?: WaterUnit.MILLILITRES
+        set(value) { prefs.edit().putString("water_unit", value.key).apply() }
+
+    /** The size of the user's own water bottle, in ml. */
+    var bottleMl: Int
+        get() = prefs.getInt("water_bottle_ml", 500)
+        set(value) { prefs.edit().putInt("water_bottle_ml", value.coerceIn(BOTTLE_SIZE_RANGE)).apply() }
+
     /** Saves [log] and returns its id, so an urge rating can be added to it afterwards. */
     fun save(log: ActivityLog): String {
         val id = java.util.UUID.randomUUID().toString()
+        prefs.edit().putString(LOG_PREFIX + id, record(log).toString()).apply()
+        return id
+    }
+
+    /** Replaces the saved log [id] with [log], such as after the user corrects a water amount. */
+    fun update(id: String, log: ActivityLog) {
+        if (prefs.contains(LOG_PREFIX + id)) prefs.edit().putString(LOG_PREFIX + id, record(log).toString()).apply()
+    }
+
+    fun delete(id: String) {
+        prefs.edit().remove(LOG_PREFIX + id).apply()
+    }
+
+    private fun record(log: ActivityLog): JSONObject {
         val record = JSONObject()
             .put("timestamp", log.timestamp)
             .put("habit", log.habit)
@@ -143,9 +179,12 @@ internal class ActivityStore(context: Context) {
             .put("steps", log.steps)
             .put("stretches", log.stretches)
             .put("treadmill", log.treadmill)
+            .put("water_ml", log.waterMl)
+            .put("gum", log.gumPieces)
         log.rating?.let { record.put("rating", it) }
-        prefs.edit().putString(LOG_PREFIX + id, record.toString()).apply()
-        return id
+        log.waterUnitKey?.let { record.put("water_unit", it) }
+        log.bottleSizeMl?.let { record.put("bottle_ml", it) }
+        return record
     }
 
     /** Adds the urge rating to a log saved earlier, such as a walk saved when it finished. */
@@ -168,7 +207,12 @@ internal class ActivityStore(context: Context) {
                 distanceMetres = record.optDouble("distance", 0.0),
                 steps = record.optInt("steps"),
                 stretches = record.optInt("stretches"),
-                treadmill = record.optBoolean("treadmill")
+                treadmill = record.optBoolean("treadmill"),
+                waterMl = record.optDouble("water_ml", 0.0),
+                gumPieces = record.optInt("gum"),
+                waterUnitKey = record.optString("water_unit").ifEmpty { null },
+                bottleSizeMl = if (record.has("bottle_ml")) record.getInt("bottle_ml") else null,
+                id = key.removePrefix(LOG_PREFIX)
             )
         }.getOrNull()
     }.sortedByDescending { it.timestamp }
@@ -202,22 +246,36 @@ internal fun ActivityRecords.walkCoins(): Set<String> = buildSet {
     if (longestWalkMillis >= FULL_HOUR_MILLIS) add(CoinMilestone.POWER_HOUR.id)
 }
 
-/** The order craving tools appear in on the craving screen, used for the daily review list. */
-private val toolOrder = listOf(ActivityKind.DRAW, ActivityKind.MUSIC, ActivityKind.WALK, ActivityKind.STRETCH)
+/** The order craving tools appear in on the craving screen, used for the report lists. */
+private val toolOrder = listOf(
+    ActivityKind.DRAW, ActivityKind.MUSIC, ActivityKind.WALK, ActivityKind.STRETCH, ActivityKind.WATER, ActivityKind.GUM
+)
+
+/** How much one craving tool was used over a day or a week. */
+internal data class ToolUse(val kind: ActivityKind, val millis: Long = 0L, val waterMl: Double = 0.0, val gumPieces: Int = 0)
 
 /**
- * Time spent in each craving tool on [date] (yyyy-MM-dd, the phone's own time zone), for the habits
- * named in [habits]. Tools with no time that day are left out.
+ * Craving tool use from [firstDate] to [lastDate] (yyyy-MM-dd, both included, in the phone's own time zone),
+ * for the habits named in [habits]. Time is added up for the timed tools, ml for Water and pieces for Gum.
+ * Tools that weren't used are left out.
  */
-internal fun toolTimeOn(
-    logs: List<ActivityLog>, date: String, habits: Set<String>,
+internal fun toolUsage(
+    logs: List<ActivityLog>, firstDate: String, lastDate: String, habits: Set<String>,
     zone: java.util.TimeZone = java.util.TimeZone.getDefault()
-): List<Pair<ActivityKind, Long>> {
+): List<ToolUse> {
     val format = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).apply { timeZone = zone }
-    val totals = logs.filter { it.habit in habits && it.millis > 0 && format.format(java.util.Date(it.timestamp)) == date }
+    val byKind = logs.filter { it.habit in habits && format.format(java.util.Date(it.timestamp)) in firstDate..lastDate }
         .groupBy { it.kind }
-        .mapValues { (_, day) -> day.sumOf { it.millis } }
-    return toolOrder.mapNotNull { kind -> totals[kind]?.let { kind to it } }
+    return toolOrder.mapNotNull { kind ->
+        val group = byKind[kind] ?: return@mapNotNull null
+        val use = ToolUse(kind, group.sumOf { it.millis }, group.sumOf { it.waterMl }, group.sumOf { it.gumPieces })
+        val used = when (kind) {
+            ActivityKind.WATER -> use.waterMl > 0
+            ActivityKind.GUM -> use.gumPieces > 0
+            else -> use.millis > 0
+        }
+        if (used) use else null
+    }
 }
 
 /** Craving tool time in plain words, such as "1 hr 10 mins", "25 mins" or "40 secs". */

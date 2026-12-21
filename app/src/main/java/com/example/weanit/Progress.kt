@@ -307,6 +307,9 @@ internal fun Craving(
                 } else {
                     Body(current.prompt)
                 }
+                // Water and gum can be logged, and show up in the daily review and weekly reports.
+                if (current == CravingTool.WATER) WaterTool(profile)
+                if (current == CravingTool.GUM) GumTool(profile)
                 if (current != CravingTool.BREATHING && current.seconds > 0) {
                     Text(if (remaining == 0) "Time’s up" else "${remaining}s",
                         style = MaterialTheme.typography.headlineSmall)

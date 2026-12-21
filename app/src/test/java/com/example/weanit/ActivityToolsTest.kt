@@ -132,13 +132,48 @@ class ActivityToolsTest {
             log(ActivityKind.MUSIC, 86_400_000L + 1_000L, 20),       // the next day
             log(ActivityKind.STRETCH, 9_500_000L, 9, habit = "Alcohol")  // another habit
         )
-        val used = toolTimeOn(logs, "2025-12-29", setOf("Vaping"), utc)
+        val used = toolUsage(logs, "2025-12-29", "2025-12-29", setOf("Vaping"), utc).map { it.kind to it.millis }
         assertEquals(listOf(ActivityKind.DRAW, ActivityKind.WALK, ActivityKind.STRETCH), used.map { it.first })
         assertEquals("1 hr 10 mins", toolTimeLabel(used.first { it.first == ActivityKind.WALK }.second))
         assertEquals("5 mins", toolTimeLabel(5 * 60_000L))
         assertEquals("2 hrs", toolTimeLabel(120 * 60_000L))
         assertEquals("1 hr 1 min", toolTimeLabel(61 * 60_000L))
         assertEquals("40 secs", toolTimeLabel(40_000L))
-        assertTrue(toolTimeOn(logs, "2025-12-28", setOf("Vaping"), utc).isEmpty())
+        assertTrue(toolUsage(logs, "2025-12-28", "2025-12-28", setOf("Vaping"), utc).isEmpty())
+    }
+
+    @Test fun waterAndGumAddUpOverAWeekInTheChosenUnit() {
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        val monday = 1_766_966_400_000L  // 2025-12-29 00:00 UTC
+        val dayMs = 86_400_000L
+        fun water(day: Int, ml: Double) = ActivityLog(monday + day * dayMs + 3_600_000L, "Vaping", ActivityKind.WATER, null, 0L, waterMl = ml)
+        fun gum(day: Int, n: Int) = ActivityLog(monday + day * dayMs + 3_600_000L, "Vaping", ActivityKind.GUM, null, 0L, gumPieces = n)
+        val pint = WaterUnit.PINTS.ml
+        val logs = (0..6).map { water(it, pint * 2) } + water(6, pint) + gum(1, 2) + gum(3, 3) +
+            water(7, 5000.0)   // the next week
+        val week = toolUsage(logs, "2025-12-29", "2026-01-04", setOf("Vaping"), utc)
+        assertEquals(listOf(ActivityKind.WATER, ActivityKind.GUM), week.map { it.kind })
+        assertEquals("Water · 15 pints", week[0].reportLine(WaterUnit.PINTS, 500))
+        assertEquals("Gum · 5 pieces", week[1].reportLine(WaterUnit.PINTS, 500))
+        // The same water shown in other units
+        assertEquals("8.5 litres", waterLabel(week[0].waterMl, WaterUnit.MILLILITRES, 500))
+        assertEquals("750 ml", waterLabel(750.0, WaterUnit.MILLILITRES, 500))
+        assertEquals("1 litre", waterLabel(1000.0, WaterUnit.LITRES, 500))
+        assertEquals("3 bottles (1.5 litres)", waterLabel(1500.0, WaterUnit.BOTTLES, 500))
+        assertEquals("1 glass (250 ml)", waterLabel(250.0, WaterUnit.GLASSES, 500))
+        assertEquals("1 pint", waterLabel(pint, WaterUnit.PINTS, 500))
+        assertEquals("1 piece", gumLabel(1))
+        // Typed amounts: commas work as the decimal point, and nonsense is refused
+        assertEquals(1.5, parseAmount("1,5")!!, 1e-9)
+        assertNull(parseAmount("0"))
+        assertNull(parseAmount(""))
+        assertNull(parseAmount("."))
+    }
+
+    @Test fun waterHelpChangesWithTheMeasurement() {
+        assertTrue(waterUnitHelp(WaterUnit.PINTS, 500).startsWith("If you drank 1 pint of water, type 1"))
+        assertTrue(waterUnitHelp(WaterUnit.BOTTLES, 750).contains("750 ml"))
+        WaterUnit.entries.forEach { assertTrue(waterUnitHelp(it, 500).contains("amount box below")) }
+        assertEquals("0.5", plainNumber(284.1305 / WaterUnit.PINTS.ml))
     }
 }

@@ -240,7 +240,7 @@ internal fun CravingHistory(store: CravingGameStore, clock: ClockFormat, back: (
     val context = androidx.compose.ui.platform.LocalContext.current
     val activities = remember(context) { ActivityStore(context) }
     val unit = remember(activities) { activities.distanceUnit ?: DistanceUnit.KILOMETRES }
-    // Games and breathing ratings, plus walks, stretches and drawing, newest first.
+    // Games and breathing ratings, plus walks, stretches, drawing, water and gum, newest first.
     val entries: List<Any> = remember(store, activities) {
         (store.history().map { it.timestamp to it } + activities.logs().map { it.timestamp to it })
             .sortedByDescending { it.first }.map { it.second }
@@ -256,7 +256,7 @@ internal fun CravingHistory(store: CravingGameStore, clock: ClockFormat, back: (
         if (entries.isEmpty()) item { Body("Your saved urge ratings will appear here.") }
         items(entries) { item ->
             if (item is ActivityLog) {
-                ActivityHistoryRow(item, clock, unit)
+                ActivityHistoryRow(item, clock, unit, activities.waterUnit, activities.bottleMl)
                 return@items
             }
             val entry = item as GameCheckIn
@@ -279,7 +279,10 @@ internal fun CravingHistory(store: CravingGameStore, clock: ClockFormat, back: (
 }
 
 @Composable
-private fun ActivityHistoryRow(entry: ActivityLog, clock: ClockFormat, unit: DistanceUnit) {
+private fun ActivityHistoryRow(
+    entry: ActivityLog, clock: ClockFormat, unit: DistanceUnit,
+    waterUnit: WaterUnit = WaterUnit.MILLILITRES, bottleMl: Int = 500
+) {
     val date = Calendar.getInstance().apply { timeInMillis = entry.timestamp }
     val day = "%04d-%02d-%02d".format(
         java.util.Locale.ROOT, date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH)
@@ -297,6 +300,8 @@ private fun ActivityHistoryRow(entry: ActivityLog, clock: ClockFormat, unit: Dis
         )
         ActivityKind.DRAW -> listOf("${playTimeLabel(entry.millis)} drawing")
         ActivityKind.MUSIC -> listOf("${playTimeLabel(entry.millis)} making music")
+        ActivityKind.WATER -> listOf("Drank ${waterLabel(entry.waterMl, waterUnit, bottleMl)}")
+        ActivityKind.GUM -> listOf(gumLabel(entry.gumPieces))
     }
     Panel {
         Text("${dateLabel(day)} · ${timeLabel(minute, clock)}")

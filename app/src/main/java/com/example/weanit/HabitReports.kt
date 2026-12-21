@@ -39,12 +39,12 @@ internal fun DayReview(tracker: Tracker, day: Day, saveDay: (Day) -> Unit, back:
             if (millis > 0) game to millis else null
         }
     }
-    // Walking, stretching, drawing and Music Maker time for this day, shown as one line per tool.
+    // Craving tools used this day: time for the timed tools, water drunk and gum chewed.
     val toolsUsed = remember(context, day.date, gamesPlayed) {
         val labels = setOf(profile.habitName) +
             day.pouches?.products.orEmpty().map { it.name } +
             day.pouches?.used.orEmpty().map { it.name }
-        toolTimeOn(ActivityStore(context).logs(), day.date, labels)
+        toolUsage(ActivityStore(context).logs(), day.date, day.date, labels)
     }
     // Remembered entries can be added to finished and rough days alike; rough totals grow with them.
     val canAdd = day.status == DayStatus.FINISHED || day.status == DayStatus.ROUGH
@@ -151,10 +151,7 @@ internal fun DayReview(tracker: Tracker, day: Day, saveDay: (Day) -> Unit, back:
                 }
             }
         }
-        if (toolsUsed.isNotEmpty()) Panel {
-            CenteredHeading("Craving tools used", MaterialTheme.typography.titleMedium)
-            toolsUsed.forEach { (kind, millis) -> Body("${kind.title} · ${toolTimeLabel(millis)}") }
-        }
+        CravingToolsPanel(toolsUsed)
         if (times.isNotEmpty() || day.vaping?.entries?.isNotEmpty() == true) Panel {
             run {
                 CenteredHeading("Activity", MaterialTheme.typography.titleMedium)
@@ -283,6 +280,8 @@ internal fun WeeklyReports(tracker: Tracker, today: String) {
         if (days.isNotEmpty()) weeks.add(start to days)
         start = shiftDate(start, 7)
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val toolLogs = remember(context) { ActivityStore(context).logs() }
     weeks.asReversed().forEach { (first, days) ->
         val target = shiftDate(first, 6)
         val expanded = (selectedWeek ?: weeks.lastOrNull()?.first) == first
@@ -326,6 +325,11 @@ internal fun WeeklyReports(tracker: Tracker, today: String) {
                     add(Stat("Weekly goals met", "${weekly.count { it.state == GoalState.DONE }}/${weekly.size}"))
                 }
             })
+            // Craving tools used across the whole week, such as "Water · 15 pints".
+            val labels = setOf(profile.habitName) + days.flatMap { day ->
+                day.pouches?.products.orEmpty().map { it.name } + day.pouches?.used.orEmpty().map { it.name }
+            }
+            CravingToolsPanel(remember(toolLogs, first, labels) { toolUsage(toolLogs, first, target, labels) })
             // This week's goals are already at the top of Progress, so only past weeks show them here.
             if (tracker.goalsApply(target) && today !in first..target) WeeklyGoalsPanel(tracker, first, today)
         }
